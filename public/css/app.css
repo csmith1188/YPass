@@ -492,6 +492,40 @@ button:not(.danger-button):hover,
 .kiosk-form input[type='search'] {
   padding-inline: 0.75rem;
 }
+.destination-selected {
+  margin: 0;
+  color: #57534e;
+}
+.destination-groups {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.destination-group-button {
+  min-height: 2.55rem;
+  border: 1px solid #d6d3d1;
+  background: #f7f8f6;
+  color: var(--ink);
+  font-weight: 700;
+}
+.destination-group-button:hover,
+.destination-group-button.selected {
+  border-color: var(--accent);
+  background: #ecfdf5;
+  color: var(--accent);
+}
+.destination-group-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+.destination-picker {
+  display: grid;
+  gap: 0.45rem;
+}
+.destination-picker-heading {
+  margin: 0;
+  color: #57534e;
+}
 .destination-list {
   display: grid;
   gap: 0.5rem;
@@ -634,6 +668,9 @@ button:not(.danger-button):hover,
   }
   .kiosk-panel {
     min-height: auto;
+  }
+  .destination-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -821,8 +858,7 @@ button:not(.danger-button):hover,
   border-radius: var(--pass-border);
 }
 #manager-panel-locations select[name='bathroom']:has(option:checked[value='']),
-#manager-panel-locations select[name='teacherUserId']:has(option:checked[value='']),
-#manager-panel-locations select[name='defaultLocation']:has(option:checked[value='false']) {
+#manager-panel-locations select[name='teacherUserId']:has(option:checked[value='']) {
   color: var(--faint-txt);
 }
 .location-row:has(select[name='active'] option:checked[value='false']) {

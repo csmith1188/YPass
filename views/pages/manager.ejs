@@ -126,13 +126,6 @@
           </select>
         </label>
         <label>
-          <h4 class="small-muted">Default</h4>
-          <select name="defaultLocation">
-            <option value="false">No</option>
-            <option value="true">Yes</option>
-          </select>
-        </label>
-        <label>
           <h4 class="small-muted">Active</h4>
           <select name="active">
             <option value="true">Active</option>
@@ -184,13 +177,6 @@
                 <% locationAssignees.forEach((user) => { %>
                   <option value="<%= user.id %>" <%= location.teacher_user_id === user.id ? 'selected' : '' %>><%= user.display_name %></option>
                 <% }) %>
-              </select>
-            </label>
-            <label>
-              <h4 class="small-muted">Default</h4>
-              <select name="defaultLocation">
-                <option value="false" <%= !location.default_location ? 'selected' : '' %>>No</option>
-                <option value="true" <%= location.default_location ? 'selected' : '' %>>Yes</option>
               </select>
             </label>
             <label>

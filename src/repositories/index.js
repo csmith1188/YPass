@@ -230,7 +230,6 @@ export function createPassRepository(db) {
           'locations.id',
           'locations.name',
           'locations.type',
-          'locations.default_location',
           'locations.teacher_user_id',
           'users.display_name as teacher_name',
           'bathroom.name as bathroom_name',
@@ -240,7 +239,6 @@ export function createPassRepository(db) {
           ),
         )
         .orderBy('assigned_bathroom', 'desc')
-        .orderBy('locations.default_location', 'desc')
         .orderBy('locations.name');
     },
     async findStudentByNumber(studentNumber, trx = knex) {
