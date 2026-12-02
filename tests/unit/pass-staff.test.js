@@ -58,7 +58,7 @@ describe('staff pass controls', () => {
     expect(new Set(kiosks.map(({ location_id }) => location_id)).size).toBe(5);
   });
 
-  it('repairs a legacy locations table missing bathroom/default_location columns', async () => {
+  it('repairs a legacy locations table missing bathroom column', async () => {
     const { buildKnexConfig, createSqlJsKnex } = await import('../../src/database/knex-config.js');
     const legacyDbPath = `${process.cwd()}/data/test-legacy-location-schema.sqlite`;
     const config = buildKnexConfig({ database: { provider: 'sqlite', url: legacyDbPath } }, process.env);
@@ -76,11 +76,17 @@ describe('staff pass controls', () => {
       await up(knex);
 
       await expect(knex.schema.hasColumn('locations', 'bathroom')).resolves.toBe(true);
-      await expect(knex.schema.hasColumn('locations', 'default_location')).resolves.toBe(true);
     } finally {
       await knex.destroy();
       await import('node:fs/promises').then(({ rm }) => rm(legacyDbPath, { force: true }));
     }
+  });
+
+  it('removes the legacy default_location column from locations', async () => {
+    ctx = await createTestApp();
+    await expect(ctx.container.db.knex.schema.hasColumn('locations', 'default_location')).resolves.toBe(
+      false,
+    );
   });
 
   it('offers active locations without requiring a destination kiosk', async () => {
@@ -140,13 +146,12 @@ describe('staff pass controls', () => {
     });
   });
 
-  it('marks manager-selected default locations in kiosk options', async () => {
+  it('includes assigned bathroom and ordering metadata in kiosk options', async () => {
     ctx = await createTestApp();
     const bathroom = await ctx.container.passService.createManagerLocation({
       name: 'North Hall Bathroom',
       type: 'bathroom',
       teacherUserId: '',
-      defaultLocation: false,
       active: true,
     });
     await ctx.container.db.knex('locations').where({ name: 'Main Office' }).update({
@@ -158,12 +163,10 @@ describe('staff pass controls', () => {
       bathroom: bathroom.id,
       teacherUserId: '',
       active: true,
-      defaultLocation: true,
     });
 
     const options = await ctx.container.passService.kioskOptions('main-office');
     expect(options.destinations.find(({ id }) => id === location.id)).toMatchObject({
-      default_location: 1,
       bathroom_name: 'North Hall Bathroom',
     });
     expect(options.destinations[0]).toMatchObject({
@@ -180,10 +183,6 @@ describe('staff pass controls', () => {
       type: location.type,
       teacherUserId: '',
       active: true,
-      defaultLocation: false,
-    });
-    await expect(ctx.container.db.knex('locations').where({ id: location.id }).first()).resolves.toMatchObject({
-      default_location: 0,
     });
   });
 
@@ -797,7 +796,6 @@ describe('staff pass controls', () => {
       name: 'Bathroom',
       type: 'bathroom',
       active: true,
-      defaultLocation: false,
     });
 
     const location = await ctx.container.passService.createManagerLocation({
@@ -806,14 +804,12 @@ describe('staff pass controls', () => {
       bathroom: bathroom.id,
       teacherUserId: teacherId,
       active: true,
-      defaultLocation: true,
     });
     const managerLocation = await ctx.container.passService.createManagerLocation({
       name: 'Manager Location',
       type: 'one_way',
       teacherUserId: managerId,
       active: true,
-      defaultLocation: false,
     });
     expect(managerLocation.teacher_user_id).toBe(managerId);
     const kiosk = await ctx.container.passService.createManagerKiosk({
@@ -829,7 +825,6 @@ describe('staff pass controls', () => {
       bathroom: bathroom.id,
       teacherUserId: '',
       active: false,
-      defaultLocation: false,
     });
     await ctx.container.passService.updateManagerKiosk({
       id: kiosk.id,
@@ -851,7 +846,6 @@ describe('staff pass controls', () => {
       name: 'Updated Location',
       bathroom: bathroom.id,
       active: 0,
-      default_location: 0,
     });
     await expect(
       ctx.container.db.knex('kiosks').where({ id: kiosk.id }).first(),

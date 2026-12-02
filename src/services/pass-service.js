@@ -714,7 +714,6 @@ export function createPassService({
     type,
     bathroom,
     teacherUserId,
-    defaultLocation,
     active,
   }) {
     if (await passesRepository.findLocationByName(name))
@@ -726,7 +725,6 @@ export function createPassService({
       type,
       bathroom: bathroom || null,
       teacher_user_id: teacherUserId || null,
-      default_location: defaultLocation,
       active,
     });
   }
@@ -737,7 +735,6 @@ export function createPassService({
     type,
     bathroom,
     teacherUserId,
-    defaultLocation,
     active,
   }) {
     const location = await passesRepository.findLocationById(id);
@@ -753,7 +750,6 @@ export function createPassService({
       type,
       bathroom: bathroom || null,
       teacher_user_id: teacherUserId || null,
-      default_location: defaultLocation,
       active,
     });
   }

@@ -36,9 +36,6 @@ export const managerFilterSchema = z.object({
 
 const active = z.enum(['true', 'false']).transform((value) => value === 'true');
 const managerId = z.string().uuid();
-const defaultLocation = z
-  .preprocess((value) => value === 'true' || value === true, z.boolean())
-  .default(false);
 
 export const managerStudentCreateSchema = z.object({
   studentNumber,
@@ -53,7 +50,6 @@ export const managerLocationCreateSchema = z.object({
   type: z.enum(['round_trip', 'one_way', 'bathroom']),
   bathroom: managerId.optional().or(z.literal('')),
   teacherUserId: managerId.optional().or(z.literal('')),
-  defaultLocation,
   active,
   _csrf: z.string().optional(),
 });

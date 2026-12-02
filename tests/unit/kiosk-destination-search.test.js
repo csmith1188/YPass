@@ -8,13 +8,23 @@ const searchScript = readFileSync(
 );
 
 function createSearchPage(destinations) {
-  let inputHandler;
+  let pickerButtonHandler;
   let submitHandler;
-  const searchInput = {
-    value: '',
+  const selectedLabel = {
+    textContent: '',
+  };
+  const pickerButton = {
+    dataset: {
+      label: 'A-D',
+      groupKey: 'ad',
+      groupLabel: 'A-D',
+    },
     validationMessage: '',
+    classList: {
+      toggle() {},
+    },
     addEventListener(event, handler) {
-      if (event === 'input') inputHandler = handler;
+      if (event === 'click') pickerButtonHandler = handler;
     },
     setCustomValidity(message) {
       this.validationMessage = message;
@@ -22,48 +32,70 @@ function createSearchPage(destinations) {
     reportValidity() {},
   };
   const destinationValue = { value: '' };
-  const destinationList = { hidden: true };
-  const destinationEmpty = { hidden: true };
+  const destinationPicker = {
+    hidden: false,
+    setAttribute() {},
+  };
+  const destinationList = {};
+  const activeGroupLabel = { textContent: '' };
+  const destinationEmpty = { hidden: true, textContent: '' };
   const form = {
     addEventListener(event, handler) {
       if (event === 'submit') submitHandler = handler;
     },
   };
+  let optionClickHandlers = [];
   const options = destinations.map(({ id, name, teacher = '' }) => ({
     dataset: {
       locationId: id,
       locationName: name,
       locationTeacher: teacher,
-      searchText: `${name} ${teacher}`,
-      defaultLocation: 'false',
+      group: name.charAt(0).toUpperCase(),
     },
-    hidden: true,
+    hidden: false,
     classList: { toggle() {} },
     setAttribute() {},
-    addEventListener() {},
+    addEventListener(event, handler) {
+      if (event === 'click') {
+        optionClickHandlers.push({ option: this, handler });
+      }
+    },
   }));
+
+  const pickerButtons = [pickerButton];
   const document = {
     querySelector(selector) {
-      if (selector === '[data-destination-search]') return searchInput;
+      if (selector === '[data-destination-selected-label]') return selectedLabel;
       if (selector === '[data-destination-value]') return destinationValue;
+      if (selector === '[data-destination-picker]') return destinationPicker;
       if (selector === '[data-destination-list]') return destinationList;
+      if (selector === '[data-destination-active-group]') return activeGroupLabel;
       if (selector === '[data-destination-empty]') return destinationEmpty;
       return null;
     },
     querySelectorAll(selector) {
+      if (selector === '[data-destination-group-button]') return pickerButtons;
       if (selector === '[data-destination-option]') return options;
       return [];
     },
   };
-  searchInput.closest = () => form;
+  pickerButton.closest = () => form;
 
   runInNewContext(searchScript, { document });
   return {
     destinationValue,
-    searchInput,
-    input(value) {
-      searchInput.value = value;
-      inputHandler();
+    selectedLabel,
+    pickerButton,
+    destinationPicker,
+    destinationEmpty,
+    clickGroup() {
+      pickerButtonHandler();
+    },
+    clickDestination(locationId) {
+      const entry = optionClickHandlers.find(
+        ({ option }) => option.dataset.locationId === locationId,
+      );
+      entry?.handler();
     },
     submit() {
       let prevented = false;
@@ -77,36 +109,40 @@ function createSearchPage(destinations) {
   };
 }
 
-describe('kiosk destination search', () => {
-  it('accepts a manually typed exact location name without selecting a suggestion', () => {
+describe('kiosk destination picker', () => {
+  it('shows no locations until a letter group is selected', () => {
     const page = createSearchPage([{ id: 'library-id', name: 'Library', teacher: 'Jordan Lee' }]);
 
-    page.input('  lIbRaRy  ');
-
-    expect(page.destinationValue.value).toBe('library-id');
-    expect(page.submit()).toBe(false);
-    expect(page.searchInput.validationMessage).toBe('');
+    expect(page.destinationEmpty.hidden).toBe(false);
+    expect(page.destinationEmpty.textContent).toMatch(/no locations/i);
   });
 
-  it('resolves a manually typed unique teacher name to the assigned location', () => {
+  it('opens the destination list for a selected letter group', () => {
+    const page = createSearchPage([{ id: 'library-id', name: 'Library', teacher: 'Jordan Lee' }]);
+
+    page.clickGroup();
+
+    expect(page.destinationPicker.hidden).toBe(false);
+  });
+
+  it('selects a destination and stores the location id', () => {
     const page = createSearchPage([
       { id: 'library-id', name: 'Library', teacher: 'Jordan Lee' },
       { id: 'office-id', name: 'Main Office', teacher: 'Taylor Morgan' },
     ]);
 
-    page.input('jordan lee');
+    page.clickDestination('library-id');
 
     expect(page.destinationValue.value).toBe('library-id');
+    expect(page.selectedLabel.textContent).toBe('Library');
     expect(page.submit()).toBe(false);
   });
 
-  it('requires a valid destination when manually entered text does not match', () => {
+  it('requires selecting a destination before submission', () => {
     const page = createSearchPage([{ id: 'library-id', name: 'Library', teacher: 'Jordan Lee' }]);
-
-    page.input('Unknown room');
 
     expect(page.destinationValue.value).toBe('');
     expect(page.submit()).toBe(true);
-    expect(page.searchInput.validationMessage).toMatch(/choose a matching location or teacher/i);
+    expect(page.pickerButton.validationMessage).toMatch(/choose a destination location/i);
   });
 });
