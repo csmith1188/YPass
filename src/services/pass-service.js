@@ -202,8 +202,7 @@ export function createPassService({
 
       const eventType = transitionForScan(currentPass, kiosk.location_id);
       const completed = eventType === 'completed';
-      const arrived = eventType === 'arrival';
-      const leaving = eventType === 'scan_out';
+      const newlyArrived = eventType === 'arrival' && currentPass.status === 'active';
       const patch = {
         updated_at: now,
         ...(completed
@@ -214,9 +213,8 @@ export function createPassService({
               ended_kiosk_id: kiosk.id,
               ended_teacher_id: kiosk.location_teacher_id || null,
             }
-          : {}),
-        ...(arrived ? { status: 'arrived', arrived_at: now } : {}),
-        ...(leaving ? { status: 'returning' } : {}),
+            : {}),
+        ...(newlyArrived ? { status: 'arrived', arrived_at: now } : {}),
       };
       await passes.updatePass(currentPass.id, patch, trx);
       await passes.addEvent(
@@ -882,16 +880,19 @@ function transitionForScan(pass, kioskLocationId) {
   if (pass.journey_type !== 'round_trip') {
     return kioskLocationId === pass.destination_location_id ? 'completed' : 'ended';
   }
+  if (pass.status === 'arrived' && kioskLocationId === pass.destination_location_id) {
+    return 'arrival';
+  }
+  if (pass.status === 'active' && kioskLocationId === pass.origin_location_id) {
+    return 'departure';
+  }
   if (pass.status === 'active' && kioskLocationId === pass.destination_location_id) {
     return 'arrival';
   }
-  if (pass.status === 'arrived' && kioskLocationId === pass.destination_location_id) {
-    return 'scan_out';
-  }
-  if (pass.status === 'returning' && kioskLocationId === pass.origin_location_id) {
-    return 'completed';
-  }
-  if (pass.status === 'active' && kioskLocationId === pass.origin_location_id) {
+  if (
+    ['arrived', 'returning'].includes(pass.status) &&
+    kioskLocationId === pass.origin_location_id
+  ) {
     return 'completed';
   }
   return 'ended';

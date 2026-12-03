@@ -229,6 +229,10 @@ describe('staff pass controls', () => {
     });
     const destinationKiosk = await knex('kiosks').where({ location_id: destination.id }).first();
 
+    const departure = await ctx.container.passService.scanStudent({
+      kioskCode: 'indoor-weather-station',
+      studentNumber: student.student_number,
+    });
     expect(
       (
         await ctx.container.passService.scanStudent({
@@ -237,14 +241,15 @@ describe('staff pass controls', () => {
         })
       ).action,
     ).toBe('arrival');
-    expect(
-      (
-        await ctx.container.passService.scanStudent({
-          kioskCode: destinationKiosk.kiosk_code,
-          studentNumber: student.student_number,
-        })
-      ).action,
-    ).toBe('scan_out');
+    const duplicateArrival = await ctx.container.passService.scanStudent({
+      kioskCode: destinationKiosk.kiosk_code,
+      studentNumber: student.student_number,
+    });
+    expect(departure.action).toBe('departure');
+    expect(duplicateArrival.action).toBe('arrival');
+    await expect(knex('passes').where({ id: requested.pass.id }).first()).resolves.toMatchObject({
+      status: 'arrived',
+    });
     const ended = await ctx.container.passService.scanStudent({
       kioskCode: 'indoor-weather-station',
       studentNumber: student.student_number,
@@ -409,11 +414,11 @@ describe('staff pass controls', () => {
       passId: requested.pass.id,
       userId: mainOffice.teacher_user_id,
     });
-    const arrived = await ctx.container.passService.scanStudent({
-      kioskCode: bathroomKiosk.kiosk_code,
+    const departure = await ctx.container.passService.scanStudent({
+      kioskCode: 'indoor-weather-station',
       studentNumber: student.student_number,
     });
-    const leaving = await ctx.container.passService.scanStudent({
+    const arrived = await ctx.container.passService.scanStudent({
       kioskCode: bathroomKiosk.kiosk_code,
       studentNumber: student.student_number,
     });
@@ -422,8 +427,8 @@ describe('staff pass controls', () => {
       studentNumber: student.student_number,
     });
 
+    expect(departure.action).toBe('departure');
     expect(arrived.action).toBe('arrival');
-    expect(leaving.action).toBe('scan_out');
     expect(ended.action).toBe('completed');
     await expect(
       ctx.container.passService.approvePass({

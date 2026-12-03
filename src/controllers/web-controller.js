@@ -588,8 +588,8 @@ function scanMessage(result) {
   if (result.action === 'arrival') {
     return { type: 'success', text: `Arrival recorded for ${result.student.display_name}.` };
   }
-  if (result.action === 'scan_out') {
-    return { type: 'info', text: `${result.student.display_name} has left the destination.` };
+  if (result.action === 'departure') {
+    return { type: 'info', text: `Departure recorded for ${result.student.display_name}.` };
   }
   return { type: 'success', text: `Pass ended for ${result.student.display_name}.` };
 }
