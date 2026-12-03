@@ -47,6 +47,7 @@ describe('kiosk pass flow', () => {
     expect(kioskPage.status).toBe(200);
     expect(kioskPage.text).toContain('<body class="kiosk-layout">');
     expect(kioskPage.text).not.toContain('class="site-footer"');
+    expect(kioskPage.text).toContain('<script type="module" src="/js/kiosk-keyboard.js"></script>');
     const scan = await agent
       .post('/kiosk/scan')
       .type('form')
