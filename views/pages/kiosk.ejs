@@ -6,7 +6,13 @@
       <h1><%= kiosk.name %></h1>
       <p class="small-muted">Scan a student ID to request a pass or record a return.</p>
     </div>
-    <div class="kiosk-status"><img src="/images/power-outline.svg" width="15" height="15">Ready</div>
+    <div class="kiosk-heading-actions">
+      <form method="get" action="<%= kioskSession ? '/kiosk/pass' : '/kiosk' %>" class="kiosk-refresh-form">
+        <% if (!kioskSession) { %><input type="hidden" name="kiosk" value="<%= kioskCode %>"><% } %>
+        <button type="submit" class="secondary-button">Refresh</button>
+      </form>
+      <div class="kiosk-status"><img src="/images/power-outline.svg" width="15" height="15">Ready</div>
+    </div>
   </div>
 
   <% if (message) { %>

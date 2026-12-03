@@ -48,6 +48,12 @@ describe('kiosk pass flow', () => {
     expect(kioskPage.text).toContain('<body class="kiosk-layout">');
     expect(kioskPage.text).not.toContain('class="site-footer"');
     expect(kioskPage.text).toContain('<script type="module" src="/js/kiosk-keyboard.js"></script>');
+    expect(kioskPage.text).toContain(
+      '<form method="get" action="/kiosk" class="kiosk-refresh-form">',
+    );
+    expect(kioskPage.text).toContain(
+      '<input type="hidden" name="kiosk" value="indoor-weather-station">',
+    );
     const scan = await agent
       .post('/kiosk/scan')
       .type('form')
@@ -154,6 +160,7 @@ describe('kiosk pass flow', () => {
     const page = await agent.get('/kiosk/pass');
     expect(page.status).toBe(200);
     expect(page.text).toContain(kiosk.name);
+    expect(page.text).toContain('<form method="get" action="/kiosk/pass" class="kiosk-refresh-form">');
     expect(page.text).not.toContain('name="kioskCode"');
 
     const student = await ctx.container.db.knex('students').where({ student_number: '111111' }).first();
