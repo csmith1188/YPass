@@ -314,10 +314,6 @@ describe('kiosk pass flow', () => {
       kioskCode: destinationKiosk.kiosk_code,
       studentNumber: student.student_number,
     });
-    await ctx.container.passService.scanStudent({
-      kioskCode: destinationKiosk.kiosk_code,
-      studentNumber: student.student_number,
-    });
 
     const kioskPage = await agent.get('/kiosk?kiosk=indoor-weather-station');
     const page = await agent
