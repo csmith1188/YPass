@@ -407,6 +407,18 @@ button:not(.danger-button):hover,
   margin: 0;
   font-size: clamp(2rem, 5vw, 3.5rem);
 }
+.kiosk-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.kiosk-refresh-form {
+  margin: 0;
+}
+.kiosk-refresh-form .secondary-button {
+  min-height: 2.8rem;
+  margin: 0;
+}
 .kiosk-subtitle {
   margin: 0.6rem 0 0;
   color: #57534e;
@@ -654,8 +666,11 @@ button:not(.danger-button):hover,
   .kiosk-heading {
     display: block;
   }
-  .kiosk-status {
+  .kiosk-heading-actions {
     margin-top: 1rem;
+  }
+  .kiosk-status {
+    margin-top: 0;
   }
   .kiosk-grid {
     grid-template-columns: 1fr;

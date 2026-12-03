@@ -182,6 +182,7 @@ Tests use Vitest and temporary SQLite databases through `tests/helpers/`. Extern
 - Manager kiosk/location deletion preserves referencing records, clears the deleted IDs and bathroom assignments, and cancels open passes and scheduled appointments that lose required context. Kiosks unassigned by location deletion are deactivated until reassigned.
 - `kioskMachine/` stores the issued secret in local `kiosk-config.json` with restrictive file permissions. It must never send that secret to browser JavaScript or expose it in logs.
 - The kiosk UI may collect student details and destination selections, but it must display central responses and must not implement pass approval, completion, expiration, or state transitions.
+- The kiosk pass page's refresh control reloads the current server-rendered page and preserves either the kiosk session or the standalone kiosk code.
 
 Focused hall-pass verification: `npx vitest run tests/unit/pass-staff.test.js tests/e2e/kiosk.test.js tests/e2e/kiosk-enrollment.test.js` and `npm --prefix kioskMachine test`.
 
