@@ -257,6 +257,19 @@ describe('teacher page sort controls', () => {
     },
   );
 
+  it('includes arrived and returned passes awaiting approval in the Pending filter', () => {
+    const { filterControls, lists } = createSortablePage(['pending_approval', 'arrived', 'completed', 'expired']);
+    const rows = lists.get('passes').children;
+    rows.find(({ dataset }) => dataset.sortStatus === 'arrived').dataset.approvalPending = '';
+    rows.find(({ dataset }) => dataset.sortStatus === 'completed').dataset.approvalPending = '';
+
+    clickFilter(filterControls, 'pending_approval');
+
+    expect(rows.filter((row) => !row.hidden).map((row) => row.dataset.sortStatus)).toEqual([
+      'pending_approval', 'arrived', 'completed',
+    ]);
+  });
+
   it('shows multiple selected pass statuses together', () => {
     const statuses = ['pending_approval', 'active', 'arrived', 'completed'];
     const { filterControls, lists } = createSortablePage(statuses);

@@ -41,12 +41,19 @@ export const kioskSettingsSchema = z.object({
   _csrf: z.string().optional(),
 });
 
-export const createPassRequestSchema = z.object({
-  kioskCode,
+const passRequest = z.object({
   studentNumber,
   studentName: z.string().trim().min(1).max(120),
-  destinationLocationId: z.string().uuid(),
+  destinationLocationId: z.string().uuid().optional(),
+  originLocationId: z.string().uuid().optional(),
   _csrf: z.string().optional(),
 });
 
-export const kioskSessionPassSchema = createPassRequestSchema.omit({ kioskCode: true });
+const hasOneLocation = ({ destinationLocationId, originLocationId }) =>
+  Boolean(destinationLocationId) !== Boolean(originLocationId);
+const locationMessage = 'Choose either an origin or a destination';
+
+export const createPassRequestSchema = passRequest
+  .extend({ kioskCode })
+  .refine(hasOneLocation, locationMessage);
+export const kioskSessionPassSchema = passRequest.refine(hasOneLocation, locationMessage);

@@ -168,21 +168,25 @@ Tests use Vitest and temporary SQLite databases through `tests/helpers/`. Extern
 ## Hall-pass and kiosk ownership
 
 - `src/services/pass-service.js` is the authoritative pass state machine. It enforces student identity, one active pass, destination-aware scans, round-trip departure and arrival scans with pass completion at the origin, appointment auto-approval, server-clock expiry, a six-student bathroom capacity, and a two-student-per-origin-classroom bathroom capacity.
-- Kiosks assigned to `round_trip` or `bathroom` locations are scan-only markers: they can record transitions for existing passes but cannot create manual or appointment passes, and their student scan page must not show destination selection.
+- One-way kiosks offer To and From. To requests a destination and waits for approval. From offers other active one-way locations as origins, sends the request to the selected origin's teacher, and immediately resets the kiosk. Approval completes a one-way From pass because the student has already arrived.
+- Round-trip and bathroom kiosks record scans for existing passes and offer only From when the student has no current pass. A From request records arrival immediately and still requires the origin teacher's approval, even if the student returns first. These kiosks cannot start outbound or appointment passes.
 - Teacher dashboards and pass actions are authorized by the assigned teacher of the pass's origin location; destination-location assignment does not grant pass access.
 - Pending pass requests and auto-started appointment passes notify the assigned origin teacher through the server-side Socket.IO room `teacher:<userId>` after the database transaction commits; the teacher page may subscribe only when Socket.IO is enabled.
 - `src/repositories/index.js` owns hall-pass, appointment, location, kiosk, event, and heartbeat queries. The partial unique index `passes_one_active_per_student` is the database concurrency guard.
 - Kiosk destination options expose active locations and prioritize assigned bathrooms; destination selection is grouped alphabetically in the kiosk UI.
 - Teacher-created appointments use the system-managed `APPOINTMENT` origin; appointment-created passes are one-way and notify the assigned destination teacher.
 - Migrations `002_pass_system.js` through `019_remove_default_location.js` define students, locations, kiosks, passes, events, appointments, kiosk credential hashes, heartbeats, appointment usage, the returning-state concurrency guard, nullable manager-deletion references, the system appointment origin, and removal of the legacy `default_location` column.
+- Migration `020_pass_requested_at_destination.js` identifies From passes so travel status and approval can progress independently.
 - `src/database/seeds/002_pass_system.js` creates the standard and sample hall-pass locations with their demo kiosks; rerun `npm run db:seed` to apply seed additions safely.
 - `/api/v1/kiosks/enroll` accepts a short-lived manager-generated enrollment code and returns the kiosk code plus one secret. Enrollment codes expire after 10 minutes and can be used once.
 - `/api/v1/kiosks/options`, `/heartbeat`, `/scan`, and `/request-pass` are authenticated with `x-kiosk-code` and `x-kiosk-secret`. Only the hash is persisted centrally; the secret is returned once during enrollment.
 - The manager panel at `/manager` creates enrollment codes and regenerates credentials. Credential regeneration disables the kiosk until the new code is used.
+- The manager panel is served with `Cache-Control: no-store`. Manager form submissions that fail CSRF validation return 403 with a link to reopen the panel and get a fresh form.
 - Manager kiosk/location deletion preserves referencing records, clears the deleted IDs and bathroom assignments, and cancels open passes and scheduled appointments that lose required context. Kiosks unassigned by location deletion are deactivated until reassigned.
 - `kioskMachine/` stores the issued secret in local `kiosk-config.json` with restrictive file permissions. It must never send that secret to browser JavaScript or expose it in logs.
 - The kiosk UI may collect student details and destination selections, but it must display central responses and must not implement pass approval, completion, expiration, or state transitions.
 - The kiosk pass page's refresh control reloads the current server-rendered page and preserves either the kiosk session or the standalone kiosk code.
+- Kiosk browser errors use a recovery page with a link to the scanner. The physical proxy replaces upstream server error pages and reconnects failed form submissions at `/kiosk/pass`.
 
 Focused hall-pass verification: `npx vitest run tests/unit/pass-staff.test.js tests/e2e/kiosk.test.js tests/e2e/kiosk-enrollment.test.js` and `npm --prefix kioskMachine test`.
 

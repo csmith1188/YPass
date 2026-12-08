@@ -170,8 +170,9 @@ export async function createKioskServer(options = {}) {
     res.end();
   }
 
-  async function proxyCentralPage(req, res) {
+  async function proxyCentralPage(req, res, pathname) {
     const body = req.method === 'GET' ? undefined : await readRawRequestBody(req);
+    const scannerPage = pathname === '/kiosk/pass' || pathname === '/kiosk/scan';
     try {
       await ensureCentralSession();
       let response = await fetch(new URL(req.url, config.serverUrl), {
@@ -212,15 +213,48 @@ export async function createKioskServer(options = {}) {
         await recoverFromInvalidCredentials(res);
         return;
       }
-      res.writeHead(response.status, { 'Content-Type': contentType });
+      if (scannerPage && response.status >= 300 && (response.status < 400 || response.status >= 500)) {
+        await response.body?.cancel();
+        sendScanRecoveryPage(res, response.status >= 500 ? response.status : 502);
+        return;
+      }
+      res.writeHead(response.status, {
+        'Content-Type': contentType,
+        ...(scannerPage && { 'Cache-Control': 'no-store' }),
+      });
       res.end(await response.text());
     } catch (error) {
       if (error.status === 401) {
         await recoverFromInvalidCredentials(res);
         return;
       }
-      sendCentralOfflinePage(res, req.url);
+      sendCentralOfflinePage(res, req.method === 'GET' ? req.url : '/kiosk/pass');
     }
+  }
+
+  function sendScanRecoveryPage(res, status) {
+    res.writeHead(status, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store',
+    });
+    res.end(`<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Student Kiosk</title>
+    <link rel="stylesheet" href="/css/app.css">
+  </head>
+  <body class="kiosk-layout">
+    <main class="page">
+      <section class="kiosk-panel">
+        <h1>Student Kiosk</h1>
+        <p class="kiosk-message kiosk-message-error" role="alert">The kiosk could not complete this request. Please try again.</p>
+        <a class="primary-button" href="/kiosk/pass">Back to scanner</a>
+      </section>
+    </main>
+  </body>
+</html>`);
   }
 
   function sendCentralOfflinePage(res, requestedUrl) {
@@ -295,7 +329,7 @@ export async function createKioskServer(options = {}) {
       url.pathname.startsWith('/css/') ||
       url.pathname.startsWith('/js/')
     ) {
-      await proxyCentralPage(req, res);
+      await proxyCentralPage(req, res, url.pathname);
       return;
     }
 
@@ -469,6 +503,7 @@ export async function createKioskServer(options = {}) {
     if (req.method === 'POST' && url.pathname === '/api/request-pass') {
       const payload = await readRequestBody(req);
       const destinationLocationId = String(payload.destinationLocationId || '').trim();
+      const originLocationId = String(payload.originLocationId || '').trim();
       const studentNumber = String(payload.studentNumber || '').trim();
       const studentName = String(payload.studentName || '').trim();
 
@@ -477,7 +512,12 @@ export async function createKioskServer(options = {}) {
           serverUrl: config.serverUrl,
           config,
           path: 'request-pass',
-          payload: { studentNumber, studentName, destinationLocationId },
+          payload: {
+            studentNumber,
+            studentName,
+            ...(destinationLocationId && { destinationLocationId }),
+            ...(originLocationId && { originLocationId }),
+          },
         });
         sendJson(res, { ok: true, ...result });
       } catch (error) {

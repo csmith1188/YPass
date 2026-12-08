@@ -109,7 +109,8 @@ const applyListVisibility = (listName) => {
   const query = search?.value.trim().toLocaleLowerCase() || '';
 
   Array.from(list.children).forEach((row) => {
-    const matchesStatus = selectedStatuses.size === 0 || selectedStatuses.has(row.dataset.sortStatus);
+    const matchesStatus = selectedStatuses.size === 0 || selectedStatuses.has(row.dataset.sortStatus) ||
+      (selectedStatuses.has('pending_approval') && row.dataset.approvalPending !== undefined);
     const searchableText = (row.dataset.searchText || '').toLocaleLowerCase();
     row.hidden = !matchesStatus || !searchableText.includes(query);
   });

@@ -11,6 +11,7 @@ import {
   kioskEnrollmentSchema,
   kioskEnrollmentStartSchema,
   kioskEnrollmentStatusSchema,
+  kioskSessionPassSchema,
   kioskSettingsSchema,
 } from '#validators/pass.js';
 import { managerEnrollmentCompleteSchema } from '#validators/staff.js';
@@ -83,7 +84,12 @@ export function createApiV1Router(container) {
   router.post('/kiosks/settings', requireKiosk, validate(kioskSettingsSchema), api.updateKioskSettings);
   router.post('/kiosks/heartbeat', requireKiosk, api.kioskHeartbeat);
   router.post('/kiosks/scan', requireKiosk, api.kioskScan);
-  router.post('/kiosks/request-pass', requireKiosk, api.kioskRequestPass);
+  router.post(
+    '/kiosks/request-pass',
+    requireKiosk,
+    validate(kioskSessionPassSchema),
+    api.kioskRequestPass,
+  );
 
   if (sis) {
     const manager = [requireAuthentication(), requireManager(container.config.managers)];

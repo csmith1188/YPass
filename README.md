@@ -34,6 +34,8 @@ Open <http://localhost:3000>. Health probes are available at `/health/live` and 
 ## Core workflows
 
 - Students request and use passes through the web kiosk or a physical kiosk.
+- At a one-way kiosk, **To** requests a pass to another location. **From** lets the student choose another active one-way location as their origin and frees the kiosk while that location's teacher reviews the request.
+- At a round-trip or bathroom kiosk, a student without a current pass selects **From**. The kiosk records arrival immediately. The student scans back in at the selected origin, and its teacher can approve before or after the return.
 - Teachers approve, deny, and complete passes and can create appointments.
 - Managers maintain students and destinations, inspect pass history, and manage kiosks.
 - Managers create a one-time enrollment code at `/manager`. A kiosk enters that code during first setup; it receives a kiosk code and secret from the server.

@@ -194,10 +194,28 @@ describe('manager form navigation', () => {
     expect(pageAfterLocationDelete.text).toContain('Unassigned → Unassigned Manager Location');
     expect(pageAfterLocationDelete.text).toContain('value="" selected>Unassigned</option>');
 
+    expect(pageAfterLocationDelete.headers['cache-control']).toBe('no-store');
+
+    const rejectedDelete = await agent
+      .post('/manager/kiosks/delete')
+      .type('form')
+      .send({ _csrf: 'stale-token', id: removableKiosk.id });
+    expect(rejectedDelete.status).toBe(403);
+    expect(rejectedDelete.text).toContain('<a href="/manager">Return to the manager panel</a>');
+    expect(
+      await ctx.container.db.knex('kiosks').where({ id: removableKiosk.id }).first(),
+    ).toBeDefined();
+
+    const freshManagerPage = await agent.get('/manager').expect(200);
+    const offlineKioskForm = freshManagerPage.text
+      .match(/<form method="post" action="\/manager\/kiosks\/update"[^>]*>[\s\S]*?<\/form>/g)
+      ?.find((form) => form.includes(`name="id" value="${removableKiosk.id}"`));
+    expect(offlineKioskForm).toContain('kiosk-row offline');
+
     const deletedKiosk = await agent
       .post('/manager/kiosks/delete')
       .type('form')
-      .send({ _csrf: extractCsrf(managerPage.text), id: removableKiosk.id });
+      .send({ _csrf: extractCsrf(offlineKioskForm), id: removableKiosk.id });
     expect(deletedKiosk.status).toBe(302);
     expect(
       await ctx.container.db.knex('kiosks').where({ id: removableKiosk.id }).first(),

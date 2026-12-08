@@ -393,13 +393,22 @@ export function createWebController(container) {
           studentNumber: req.body.studentNumber,
           studentName: req.body.studentName,
           destinationLocationId: req.body.destinationLocationId,
+          originLocationId: req.body.originLocationId,
           actorUserId: req.currentUser?.id,
         });
-        if (result.pass.status === 'pending_approval' && req.session) {
+        const fromDestination = result.pass.requested_at_destination;
+        if (!fromDestination && result.pass.status === 'pending_approval' && req.session) {
           req.session.kioskPendingPass = {
             passId: result.pass.id,
             studentNumber: result.student.student_number,
           };
+        }
+        const studentName = result.student.display_name;
+        let text = `Pass requested for ${studentName}. A teacher must approve it before departure.`;
+        if (fromDestination) {
+          text = result.markerKiosk
+            ? `Arrival recorded for ${studentName}. Scan at ${result.origin.name} when you return. Your teacher will review the pass.`
+            : `Pass sent to the teacher for approval for ${studentName}.`;
         }
         renderKiosk(res, {
           ...result,
@@ -408,7 +417,7 @@ export function createWebController(container) {
           form: {},
           message: {
             type: 'success',
-            text: `Pass requested for ${result.student.display_name}. A teacher must approve it before departure.`,
+            text,
           },
         });
       } catch (error) {
@@ -424,6 +433,7 @@ export function createWebController(container) {
               ...options,
               kioskCode,
               kioskSession: Boolean(req.kiosk),
+              action: 'create',
               student: { display_name: req.body.studentName },
               form: req.body,
               message: { type: 'error', text: error.message },
@@ -442,8 +452,8 @@ export function createWebController(container) {
         const sisConnections = container.config.features.sis
           ? await container.sisRepository.listConnections()
           : [];
-        res.render('pages/manager', {
-            title: 'Manager Panel',
+        res.set('Cache-Control', 'no-store').render('pages/manager', {
+          title: 'Manager Panel',
           currentUser: req.currentUser,
           ...manager,
           enrollmentCodes,
@@ -576,14 +586,14 @@ export function createWebController(container) {
 }
 
 function scanMessage(result) {
-  if (result.action === 'marker') {
-    return { type: 'success', text: `Pass scan recorded for ${result.student.display_name}.` };
-  }
   if (result.action === 'create') {
-    return { type: 'info', text: `Welcome, ${result.student.display_name}. Choose a destination.` };
+    return { type: 'info', text: `Welcome, ${result.student.display_name}.` };
   }
   if (result.action === 'pending') {
     return { type: 'warning', text: 'This student has a pass waiting for teacher approval.' };
+  }
+  if (result.action === 'current_elsewhere') {
+    return { type: 'warning', text: 'This student already has a pass for another location.' };
   }
   if (result.action === 'arrival') {
     return { type: 'success', text: `Arrival recorded for ${result.student.display_name}.` };

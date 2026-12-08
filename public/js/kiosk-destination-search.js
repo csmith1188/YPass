@@ -16,6 +16,8 @@ if (
   selectedLabel
 ) {
   const destinationForm = groupButtons[0].closest('form');
+  const locationHeading = document.querySelector('[data-kiosk-location-heading]');
+  const locationLabel = document.querySelector('[data-kiosk-location-label]');
   let activeGroupKey = '';
 
   destinationOptions.forEach((option) => {
@@ -29,7 +31,9 @@ if (
     let matchCount = 0;
 
     destinationOptions.forEach((option) => {
-      const matches = option.dataset.groupKey === groupKey;
+      const matches =
+        option.dataset.groupKey === groupKey &&
+        (destinationForm.dataset.kioskDirection !== 'from' || option.dataset.fromLocation !== undefined);
       option.hidden = !matches;
       if (matches) matchCount += 1;
     });
@@ -41,13 +45,29 @@ if (
     destinationPicker.hidden = false;
   };
 
+  destinationForm.querySelectorAll('[name="passDirection"]').forEach((radio) => {
+    radio.addEventListener('change', () => {
+      const fromLocation = radio.value === 'from';
+      destinationForm.dataset.kioskDirection = radio.value;
+      destinationValue.name = fromLocation ? 'originLocationId' : 'destinationLocationId';
+      destinationValue.value = '';
+      locationHeading.textContent = fromLocation ? 'Choose where you came from' : '⌂ Choose destination';
+      locationLabel.textContent = fromLocation ? 'Selected origin' : 'Selected destination';
+      selectedLabel.textContent = 'None selected';
+      destinationOptions.forEach((option) => {
+        option.classList.remove('selected');
+        option.setAttribute('aria-selected', 'false');
+      });
+      if (activeGroupKey) filterGroup(activeGroupKey);
+    });
+  });
+
   groupButtons.forEach((button) => {
     button.addEventListener('click', () => {
       const groupKey = button.dataset.groupKey;
       const groupLabel = button.dataset.groupLabel || groupKey;
       activeGroupKey = groupKey;
       if (activeGroupLabel) activeGroupLabel.textContent = groupLabel;
-      button.setCustomValidity('');
       filterGroup(groupKey);
 
       groupButtons.forEach((groupButton) => {
@@ -62,9 +82,6 @@ if (
       destinationValue.value = option.dataset.locationId;
       selectedLabel.textContent = option.dataset.locationName;
       destinationPicker.hidden = true;
-      groupButtons.forEach((button) => {
-        button.setCustomValidity('');
-      });
       destinationOptions.forEach((item) => {
         const selected = item === option;
         item.classList.toggle('selected', selected);
@@ -85,8 +102,10 @@ if (
 
     const targetButton =
       groupButtons.find((button) => button.dataset.groupKey === activeGroupKey) || groupButtons[0];
-    targetButton.setCustomValidity('Choose a destination location from the letter groups.');
     event.preventDefault();
-    targetButton.reportValidity();
+    destinationEmpty.hidden = false;
+    destinationEmpty.textContent = 'Choose a location from the letter groups.';
+    destinationPicker.hidden = false;
+    targetButton.focus();
   });
 }

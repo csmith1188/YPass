@@ -63,7 +63,7 @@
       </label>
       <div class="staff-list" data-sort-list="passes">
         <% passes.forEach((pass) => { %>
-          <article class="staff-row pass-row <%= pass.status %>" data-sort-status="<%= pass.status %>" data-sort-student="<%= pass.student_name %>" data-sort-date="<%= pass.requested_at %>" data-search-text="<%= [pass.student_name, pass.student_number, pass.destination_name, pass.status].join(' ') %>">
+          <article class="staff-row pass-row <%= pass.status %>" data-sort-status="<%= pass.status %>" <% if (pass.approval_pending) { %>data-approval-pending<% } %> data-sort-student="<%= pass.student_name %>" data-sort-date="<%= pass.requested_at %>" data-search-text="<%= [pass.student_name, pass.student_number, pass.destination_name, pass.status, pass.approval_pending ? 'pending approval' : ''].join(' ') %>">
             <div class="pass-identity">
               <div class="passes-header-wrap">
                 <strong><%= pass.student_name %></strong>
@@ -75,12 +75,11 @@
                 <div>Destination</div>
                 <h4 class="small-muted">⌂ <span data-language-ignore><%= pass.destination_name %></span></h4>
                 <% if (pass.destination_type === 'bathroom' || /bathroom|restroom|toilet/i.test(pass.destination_name || '')) { %><div class="small-muted"><%= pass.bathroom_classroom_count %>/2 from your class, <%= pass.bathroom_total_count %>/6 in total</div><% } %>
+                <% if (pass.approval_pending && pass.requested_at_destination) { %><div class="small-muted">Arrival recorded · Awaiting approval</div><% } %>
               </div>
             </div>
             <div class="staff-actions pass-actions">
-            <% if (!['completed', 'cancelled', 'expired'].includes(pass.status)) { %>
-
-                <% if (pass.status === 'pending_approval') { %>
+                <% if (pass.approval_pending) { %>
                   <form method="post" action="/teacher/pass">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                     <input type="hidden" name="passId" value="<%= pass.id %>">
@@ -88,6 +87,7 @@
                     <button type="submit">✓ Approve</button>
                   </form>
                 <% } %>
+            <% if (!['completed', 'cancelled', 'expired'].includes(pass.status)) { %>
                 <form method="post" action="/teacher/pass"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
                   <input type="hidden" name="passId" value="<%= pass.id %>">
                   <input type="hidden" name="action" value="cancel">

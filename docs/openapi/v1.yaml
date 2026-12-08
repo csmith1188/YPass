@@ -24,6 +24,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /kiosks/request-pass:
+    post:
+      summary: Request a pass from an authenticated kiosk
+      description: >-
+        Provide the destination for a To request or the origin for a From request.
+        For From, the kiosk is the destination. A one-way kiosk accepts another
+        active one-way location as the origin and waits for teacher approval.
+        A round-trip or bathroom request records arrival immediately while
+        approval remains pending with the origin teacher.
+      security: [{ kioskCode: [], kioskSecret: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [studentNumber, studentName]
+              properties:
+                studentNumber: { type: string, maxLength: 64 }
+                studentName: { type: string, maxLength: 120 }
+                destinationLocationId: { type: string, format: uuid }
+                originLocationId: { type: string, format: uuid }
+              oneOf:
+                - required: [destinationLocationId]
+                - required: [originLocationId]
+      responses:
+        '201': { description: Pass created }
+        '400': { description: Invalid pass request }
+        '401': { description: Valid kiosk credentials required }
+        '409': { description: Student already has a current pass or bathroom capacity is full }
   /admin/sis/connections:
     get:
       summary: List SIS connections
@@ -74,6 +104,14 @@ paths:
         '403': { description: Manager authorization required }
 components:
   securitySchemes:
+    kioskCode:
+      type: apiKey
+      in: header
+      name: x-kiosk-code
+    kioskSecret:
+      type: apiKey
+      in: header
+      name: x-kiosk-secret
     cookieAuth:
       type: apiKey
       in: cookie

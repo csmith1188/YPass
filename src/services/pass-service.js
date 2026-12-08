@@ -88,11 +88,18 @@ export function createPassService({
     if (!kiosk) {
       throw new NotFoundError('Kiosk not found or inactive');
     }
-    const destinations = await passes.listDestinations(kiosk.location_id, trx);
+    const markerKiosk = isMarkerKiosk(kiosk);
+    const locations = await passes.listDestinations(kiosk.location_id, trx);
+    const destinations = locations.map((location) => ({
+      ...location,
+      can_request_from:
+        location.id !== kiosk.location_id &&
+        (markerKiosk || (location.type === 'one_way' && !isBathroom(location))),
+    }));
     if (includeOccupancy) {
       await addBathroomOccupancy(kiosk, destinations);
     }
-    return { kiosk, destinations, markerKiosk: isMarkerKiosk(kiosk) };
+    return { kiosk, destinations, markerKiosk };
   }
 
   async function kioskPendingPass({ kioskCode, studentNumber, passId }) {
@@ -102,7 +109,8 @@ export function createPassService({
       if (!student) return null;
       const currentPass = await passes.findCurrentPassForStudent(student.id, trx);
       if (!currentPass || (passId && currentPass.id !== passId)) return null;
-      if (currentPass.status !== 'pending_approval') return null;
+      if (currentPass.status !== 'pending_approval' || currentPass.requested_at_destination)
+        return null;
       const destination = destinations.find(
         (item) => item.id === currentPass.destination_location_id,
       );
@@ -138,24 +146,10 @@ export function createPassService({
       }
 
       const currentPass = await passes.findCurrentPassForStudent(student.id, trx);
-      const upcomingAppointments = await passes.listUpcomingAppointmentsForStudent(
-        student.id,
-        now,
-        12,
-        trx,
-      );
       if (!currentPass) {
-        if (markerKiosk) {
-          return {
-            action: 'marker',
-            kiosk,
-            destinations,
-            markerKiosk,
-            student,
-            appointmentPrompt: false,
-            appointments: [],
-          };
-        }
+        const upcomingAppointments = markerKiosk
+          ? []
+          : await passes.listUpcomingAppointmentsForStudent(student.id, now, 12, trx);
         return {
           action: 'create',
           kiosk,
@@ -201,13 +195,23 @@ export function createPassService({
       }
 
       const eventType = transitionForScan(currentPass, kiosk.location_id);
+      if (markerKiosk && eventType === 'ended') {
+        return {
+          action: 'current_elsewhere',
+          kiosk,
+          destinations,
+          markerKiosk,
+          student,
+          pass: currentPass,
+        };
+      }
       const completed = eventType === 'completed';
       const newlyArrived = eventType === 'arrival' && currentPass.status === 'active';
       const patch = {
         updated_at: now,
         ...(completed
           ? {
-              status: eventType === 'ended' ? 'cancelled' : 'completed',
+              status: 'completed',
               ended_at: now,
               ended_location_id: kiosk.location_id,
               ended_kiosk_id: kiosk.id,
@@ -358,57 +362,77 @@ export function createPassService({
     studentNumber,
     studentName,
     destinationLocationId,
+    originLocationId,
     actorUserId,
   }) {
+    const fromDestination = Boolean(originLocationId);
+    if (fromDestination === Boolean(destinationLocationId)) {
+      throw new ValidationError('Choose either an origin or a destination');
+    }
     const now = clock.now();
     const result = await db.transaction(async (trx) => {
       const { kiosk, destinations, markerKiosk } = await kioskOptions(kioskCode, trx, false);
-      if (markerKiosk) {
-        throw new ValidationError('This kiosk can only record pass scans');
+      if (markerKiosk && !fromDestination) {
+        throw new ValidationError('Choose where you came from at this kiosk');
       }
       const student = await passes.findStudentByNumber(studentNumber, trx);
       if (!student) {
         throw new ValidationError('Student ID was not found');
       }
-      if (student.display_name.trim().toLowerCase() !== studentName.trim().toLowerCase()) {
+      if (student.display_name.trim().toLowerCase() !== studentName?.trim().toLowerCase()) {
         throw new ValidationError('Student name does not match that student ID');
       }
-      const destination = destinations.find((item) => item.id === destinationLocationId);
+      const kioskLocation = {
+        id: kiosk.location_id,
+        name: kiosk.location_name,
+        type: kiosk.location_type,
+        teacher_user_id: kiosk.location_teacher_id,
+      };
+      const origin = fromDestination
+        ? destinations.find((item) => item.id === originLocationId && item.can_request_from)
+        : kioskLocation;
+      if (!origin) throw new ValidationError('Choose a valid origin');
+      const destination = fromDestination
+        ? kioskLocation
+        : destinations.find((item) => item.id === destinationLocationId);
       if (!destination) {
         throw new ValidationError('Choose a valid destination');
       }
       if (await passes.findCurrentPassForStudent(student.id, trx)) {
         throw new ConflictError('This student already has a current pass');
       }
-      await ensureBathroomCapacity(kiosk.location_id, destination, trx);
+      if (isBathroom(destination)) {
+        await passes.lockBathroomCapacityLocations(origin.id, destination.id, trx);
+        await ensureBathroomCapacity(origin.id, destination, trx);
+      }
 
-      const appointment = await passes.findEligibleAppointment(
-        student.id,
-        kiosk.location_id,
-        destination.id,
-        now,
-        trx,
-      );
+      const appointment = fromDestination
+        ? null
+        : await passes.findEligibleAppointment(student.id, origin.id, destination.id, now, trx);
       const autoApproved = Boolean(appointment);
+      const arrivedOnRequest = fromDestination && markerKiosk;
       const pass = {
         id: randomUUID(),
         student_id: student.id,
-        origin_location_id: kiosk.location_id,
-        origin_kiosk_id: kiosk.id,
+        origin_location_id: origin.id,
+        origin_kiosk_id: fromDestination ? null : kiosk.id,
         destination_location_id: destination.id,
         destination_teacher_id: destination.teacher_user_id || null,
         journey_type:
-          destination.type === 'round_trip' || destination.type === 'bathroom'
+          arrivedOnRequest || destination.type === 'round_trip' || destination.type === 'bathroom'
             ? 'round_trip'
             : 'one_way',
-        status: autoApproved ? 'active' : 'pending_approval',
+        status: arrivedOnRequest ? 'arrived' : autoApproved ? 'active' : 'pending_approval',
+        requested_at_destination: fromDestination,
         appointment_id: appointment?.id || null,
         created_by: actorUserId || null,
         requested_at: now,
         approved_by: null,
         approved_at: autoApproved ? now : null,
-        departed_at: autoApproved ? now : null,
-        timeout_at: autoApproved ? new Date(now.getTime() + 30 * 60 * 1000) : null,
+        departed_at: autoApproved || arrivedOnRequest ? now : null,
+        arrived_at: fromDestination ? now : null,
+        timeout_at:
+          autoApproved || arrivedOnRequest ? new Date(now.getTime() + 30 * 60 * 1000) : null,
       };
       await passes.createPass(
         pass,
@@ -424,6 +448,20 @@ export function createPassService({
         },
         trx,
       );
+      if (fromDestination) {
+        await passes.addEvent(
+          {
+            id: randomUUID(),
+            pass_id: pass.id,
+            event_type: 'arrival',
+            kiosk_id: kiosk.id,
+            location_id: kiosk.location_id,
+            actor_user_id: actorUserId || null,
+            occurred_at: now,
+          },
+          trx,
+        );
+      }
       if (appointment) {
         await passes.markAppointmentUsed(appointment.id, now, trx);
         await passes.addEvent(
@@ -440,12 +478,12 @@ export function createPassService({
           trx,
         );
       }
-      return { pass, student, destination, kiosk, destinations, autoApproved };
+      return { pass, student, origin, destination, kiosk, destinations, markerKiosk, autoApproved };
     });
     if (result.destinations) await addBathroomOccupancy(result.kiosk, result.destinations);
-    if (result.pass.status === 'pending_approval' && result.kiosk.location_teacher_id) {
+    if (needsApproval(result.pass) && result.origin.teacher_user_id) {
       onPassRequested({
-        teacherUserId: result.kiosk.location_teacher_id,
+        teacherUserId: result.origin.teacher_user_id,
         passId: result.pass.id,
         originLocationId: result.pass.origin_location_id,
       });
@@ -470,7 +508,10 @@ export function createPassService({
     ]);
     return {
       locations,
-      passes: passes.map((pass) => decorateActivePass(pass, now)),
+      passes: passes.map((pass) => ({
+        ...decorateActivePass(pass, now),
+        approval_pending: needsApproval(pass),
+      })),
       appointments: appointments.map((appointment) => ({
         ...appointment,
         scheduled_at_display: formatAppointmentAt(appointment.scheduled_at),
@@ -491,25 +532,35 @@ export function createPassService({
     return db.transaction(async (trx) => {
       const pass = await passesRepository.findPassForTeacher(passId, userId, trx);
       if (!pass) throw new NotFoundError('Pass not found or outside your locations');
-      if (action === 'approve' && pass.status === 'active') return pass;
-      if (action === 'approve' && pass.status === 'completed') return pass;
+      const approvalPending = needsApproval(pass);
+      const alreadyApproved =
+        ['active', 'completed'].includes(pass.status) ||
+        (pass.requested_at_destination && pass.approved_at);
+      if (action === 'approve' && !approvalPending && alreadyApproved) return pass;
       if (action === 'cancel' && pass.status === 'cancelled') return pass;
-      if (action === 'approve' && pass.status !== 'pending_approval')
+      if (action === 'approve' && !approvalPending)
         throw new ConflictError('Only pending passes can be approved');
       if (action === 'cancel' && ['completed', 'cancelled', 'expired'].includes(pass.status))
         throw new ConflictError('This pass is already closed');
-      if (action === 'approve') {
+      if (action === 'approve' && !pass.requested_at_destination) {
         const destination = await passesRepository.findLocationById(pass.destination_location_id, trx);
         await ensureBathroomCapacity(pass.origin_location_id, destination, trx, pass.id);
       }
       const patch =
         action === 'approve'
           ? {
-              status: 'active',
               approved_by: userId,
               approved_at: now,
-              departed_at: now,
-              timeout_at: new Date(now.getTime() + 30 * 60 * 1000),
+              ...(!pass.requested_at_destination && {
+                status: 'active',
+                departed_at: now,
+                timeout_at: new Date(now.getTime() + 30 * 60 * 1000),
+              }),
+              ...(pass.requested_at_destination && pass.status === 'pending_approval' && {
+                status: 'completed',
+                ended_at: now,
+                ended_location_id: pass.destination_location_id,
+              }),
               updated_at: now,
             }
           : { status: 'cancelled', ended_at: now, ended_teacher_id: userId, updated_at: now };
@@ -527,6 +578,19 @@ export function createPassService({
         },
         trx,
       );
+      if (patch.status === 'completed') {
+        await passesRepository.addEvent(
+          {
+            id: randomUUID(),
+            pass_id: passId,
+            event_type: 'completed',
+            location_id: pass.destination_location_id,
+            actor_user_id: userId,
+            occurred_at: now,
+          },
+          trx,
+        );
+      }
       return { ...pass, ...patch };
     });
   }
@@ -859,6 +923,13 @@ export function createPassService({
 
 function isBathroom(location) {
   return location.type === 'bathroom' || /bathroom|restroom|toilet/i.test(location.name);
+}
+
+function needsApproval(pass) {
+  return (
+    pass.status === 'pending_approval' ||
+    (pass.requested_at_destination && !pass.approved_at && pass.status !== 'cancelled')
+  );
 }
 
 function isMarkerKiosk(kiosk) {
