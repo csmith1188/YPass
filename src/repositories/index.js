@@ -384,6 +384,9 @@ export function createPassRepository(db) {
     async addEvent(event, trx = knex) {
       await trx('pass_events').insert(event);
     },
+    async addScanEvent(event, trx = knex) {
+      await trx('scan_events').insert(event);
+    },
     async listTeacherLocations(userId, trx = knex) {
       return trx('locations').where({ teacher_user_id: userId, active: true }).orderBy('name');
     },

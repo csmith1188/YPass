@@ -144,6 +144,17 @@ export function createPassService({
       ) {
         throw new ValidationError('Student name does not match that student ID');
       }
+      await passes.addScanEvent(
+        {
+          id: randomUUID(),
+          student_id: student.id,
+          student_number: studentNumber,
+          kiosk_id: kiosk.id,
+          location_id: kiosk.location_id,
+          occurred_at: now,
+        },
+        trx,
+      );
 
       const currentPass = await passes.findCurrentPassForStudent(student.id, trx);
       if (!currentPass) {

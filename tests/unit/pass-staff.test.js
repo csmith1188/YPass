@@ -178,6 +178,30 @@ describe('staff pass controls', () => {
     expect(new Date(approved.ended_at)).toEqual(returned.pass.ended_at);
   });
 
+  it('records who scanned, where they scanned, and when they scanned', async () => {
+    ctx = await createTestApp();
+    const knex = ctx.container.db.knex;
+    const student = await knex('students').where({ student_number: '111111' }).first();
+    const kiosk = await knex('kiosks').where({ kiosk_code: 'main-office' }).first();
+    const scannedAt = Date.now();
+
+    await ctx.container.passService.scanStudent({
+      kioskCode: kiosk.kiosk_code,
+      studentNumber: student.student_number,
+    });
+
+    const scanEvent = await knex('scan_events')
+      .where({ student_number: student.student_number, kiosk_id: kiosk.id })
+      .first();
+    expect(scanEvent).toMatchObject({
+      student_id: student.id,
+      student_number: student.student_number,
+      kiosk_id: kiosk.id,
+      location_id: kiosk.location_id,
+    });
+    expect(new Date(scanEvent.occurred_at).getTime()).toBeGreaterThanOrEqual(scannedAt);
+  });
+
   it('includes assigned bathroom and ordering metadata in kiosk options', async () => {
     ctx = await createTestApp();
     const bathroom = await ctx.container.passService.createManagerLocation({
