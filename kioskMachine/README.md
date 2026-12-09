@@ -102,7 +102,7 @@ These endpoints are served by the local kiosk process:
 - `GET /api/options`: fetch active destination locations from YPass
 - `POST /api/heartbeat`: forward a heartbeat to YPass
 - `POST /api/scan`: identify a student through YPass
-- `POST /api/request-pass`: submit the selected destination and pass request to YPass
+- `POST /api/request-pass`: submit a pass request to YPass with either `destinationLocationId` for To or `originLocationId` for From
 
 The local process authenticates with the kiosk code and secret. The browser only talks to the local kiosk process and never receives the kiosk secret.
 

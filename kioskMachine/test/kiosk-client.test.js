@@ -134,9 +134,50 @@ test('local kiosk server retries central requests after an outage', async (t) =>
   assert.match(page, /fetch\('\/api\/central-status'/);
   assert.match(page, /window\.location\.replace\(requestedUrl\)/);
 
+  const scanResponse = await globalThis.fetch(`http://127.0.0.1:${port}/kiosk/scan`, {
+    method: 'POST',
+    body: new globalThis.URLSearchParams({ studentNumber: '111111' }),
+  });
+  assert.match(await scanResponse.text(), /const requestedUrl = "\/kiosk\/pass"/);
+
   const statusResponse = await fetch(`http://127.0.0.1:${port}/api/central-status`);
   assert.equal(statusResponse.status, 503);
   assert.deepEqual(await statusResponse.json(), { ok: false, status: 'offline' });
+});
+
+test('local kiosk server keeps an upstream scan error page off the kiosk screen', async (t) => {
+  const { createKioskServer } = await import('../src/server.js');
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    if (String(url).endsWith('/api/v1/kiosks/session')) {
+      return new globalThis.Response('{}', { headers: { 'set-cookie': 'session=test' } });
+    }
+    if (String(url) === 'https://central.example.test/kiosk/scan') {
+      return new globalThis.Response('<a href="/manager">Server error page</a>', { status: 500 });
+    }
+    return originalFetch(url, options);
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const instance = await createKioskServer({
+    host: '127.0.0.1',
+    port: 0,
+    heartbeatMs: 30000,
+    registered: true,
+    kioskCode: 'KSK-TEST',
+    kioskSecret: 'secret',
+    serverUrl: 'https://central.example.test',
+  });
+  t.after(() => instance.close());
+  const port = instance.server.address().port;
+  const response = await globalThis.fetch(`http://127.0.0.1:${port}/kiosk/scan`, {
+    method: 'POST',
+    body: new globalThis.URLSearchParams({ studentNumber: '111111' }),
+  });
+  const page = await response.text();
+  assert.equal(response.status, 500);
+  assert.match(page, /href="\/kiosk\/pass"/);
+  assert.doesNotMatch(page, /Server error page|\/manager/);
 });
 
 test('local kiosk server rejects cross-origin browser requests', async (t) => {

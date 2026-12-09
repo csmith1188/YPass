@@ -259,6 +259,13 @@ export function createPassRepository(db) {
         .orderBy('requested_at', 'desc')
         .first();
     },
+    async lockBathroomCapacityLocations(originLocationId, destinationLocationId, trx) {
+      await trx('locations')
+        .whereIn('id', [originLocationId, destinationLocationId])
+        .orderBy('id')
+        .forUpdate()
+        .select('id');
+    },
     async countCurrentPasses(
       {
         destinationLocationId = null,
@@ -422,6 +429,7 @@ export function createPassRepository(db) {
           'origin.teacher_user_id as origin_teacher_id',
           'destination.teacher_user_id as destination_teacher_id',
         )
+        .forUpdate('passes')
         .first();
     },
     async listLocations(trx = knex) {

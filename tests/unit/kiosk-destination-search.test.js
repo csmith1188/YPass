@@ -10,6 +10,15 @@ const searchScript = readFileSync(
 function createSearchPage(destinations) {
   let pickerButtonHandler;
   let submitHandler;
+  let directionChangeHandler;
+  const fromRadio = {
+    value: 'from',
+    addEventListener(event, handler) {
+      if (event === 'change') directionChangeHandler = handler;
+    },
+  };
+  const locationHeading = { textContent: '' };
+  const locationLabel = { textContent: '' };
   const selectedLabel = {
     textContent: '',
   };
@@ -19,19 +28,15 @@ function createSearchPage(destinations) {
       groupKey: 'ad',
       groupLabel: 'A-D',
     },
-    validationMessage: '',
     classList: {
       toggle() {},
     },
     addEventListener(event, handler) {
       if (event === 'click') pickerButtonHandler = handler;
     },
-    setCustomValidity(message) {
-      this.validationMessage = message;
-    },
-    reportValidity() {},
+    focus() {},
   };
-  const destinationValue = { value: '' };
+  const destinationValue = { name: 'destinationLocationId', value: '' };
   const destinationPicker = {
     hidden: false,
     setAttribute() {},
@@ -40,20 +45,24 @@ function createSearchPage(destinations) {
   const activeGroupLabel = { textContent: '' };
   const destinationEmpty = { hidden: true, textContent: '' };
   const form = {
+    dataset: { kioskDirection: 'to' },
     addEventListener(event, handler) {
       if (event === 'submit') submitHandler = handler;
     },
+    querySelectorAll() {
+      return [fromRadio];
+    },
   };
-  let optionClickHandlers = [];
-  const options = destinations.map(({ id, name, teacher = '' }) => ({
+  const optionClickHandlers = [];
+  const options = destinations.map(({ id, name, fromEligible = true }) => ({
     dataset: {
       locationId: id,
       locationName: name,
-      locationTeacher: teacher,
-      group: name.charAt(0).toUpperCase(),
+      groupKey: /^[A-D]/i.test(name) ? 'ad' : 'other',
+      ...(fromEligible && { fromLocation: '' }),
     },
     hidden: false,
-    classList: { toggle() {} },
+    classList: { toggle() {}, remove() {} },
     setAttribute() {},
     addEventListener(event, handler) {
       if (event === 'click') {
@@ -71,6 +80,8 @@ function createSearchPage(destinations) {
       if (selector === '[data-destination-list]') return destinationList;
       if (selector === '[data-destination-active-group]') return activeGroupLabel;
       if (selector === '[data-destination-empty]') return destinationEmpty;
+      if (selector === '[data-kiosk-location-heading]') return locationHeading;
+      if (selector === '[data-kiosk-location-label]') return locationLabel;
       return null;
     },
     querySelectorAll(selector) {
@@ -84,12 +95,18 @@ function createSearchPage(destinations) {
   runInNewContext(searchScript, { document });
   return {
     destinationValue,
+    locationHeading,
+    locationLabel,
+    options,
     selectedLabel,
     pickerButton,
     destinationPicker,
     destinationEmpty,
     clickGroup() {
       pickerButtonHandler();
+    },
+    switchToFrom() {
+      directionChangeHandler();
     },
     clickDestination(locationId) {
       const entry = optionClickHandlers.find(
@@ -143,6 +160,27 @@ describe('kiosk destination picker', () => {
 
     expect(page.destinationValue.value).toBe('');
     expect(page.submit()).toBe(true);
-    expect(page.pickerButton.validationMessage).toMatch(/choose a destination location/i);
+    expect(page.destinationEmpty.textContent).toMatch(/choose a location/i);
+  });
+
+  it('switches to selecting an origin and clears the selected destination', () => {
+    const page = createSearchPage([
+      { id: 'bathroom', name: 'Bathroom', fromEligible: false },
+      { id: 'classroom', name: 'Classroom' },
+      { id: 'round-trip', name: 'Art Library', fromEligible: false },
+    ]);
+    page.clickGroup();
+    expect(page.options.map(({ hidden }) => hidden)).toEqual([false, false, false]);
+    page.clickDestination('bathroom');
+
+    page.switchToFrom();
+
+    expect(page.destinationValue).toEqual({ name: 'originLocationId', value: '' });
+    expect(page.locationHeading.textContent).toBe('Choose where you came from');
+    expect(page.locationLabel.textContent).toBe('Selected origin');
+    expect(page.options.map(({ hidden }) => hidden)).toEqual([true, false, true]);
+    page.clickDestination('classroom');
+    expect(page.destinationValue.value).toBe('classroom');
+    expect(page.submit()).toBe(false);
   });
 });

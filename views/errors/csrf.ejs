@@ -1,2 +1,7 @@
 <h1>Security check failed</h1>
-<p>Your request could not be verified. Refresh the page and try again.</p>
+<% if (managerCsrfFailure) { %>
+  <p>Your request could not be verified. Open the manager panel and submit the form again.</p>
+  <p><a href="/manager">Return to the manager panel</a></p>
+<% } else { %>
+  <p>Your request could not be verified. Refresh the page and try again.</p>
+<% } %>

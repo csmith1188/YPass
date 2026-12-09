@@ -106,10 +106,14 @@ describe('staff pass controls', () => {
     expect(options.destinations.map(({ id }) => id)).toContain(location.id);
   });
 
-  it('uses round-trip and bathroom kiosks only as pass markers', async () => {
+  it.each([true, false])('allows round-trip approval before return (%s)', async (approveBeforeReturn) => {
     ctx = await createTestApp();
     const knex = ctx.container.db.knex;
     const student = await knex('students').where({ student_number: '111111' }).first();
+    const origin = await knex('kiosks').where({ kiosk_code: 'indoor-weather-station' }).first();
+    const teacherId = randomUUID();
+    await knex('users').insert({ id: teacherId, display_name: 'Origin Teacher', status: 'active' });
+    await knex('locations').where({ id: origin.location_id }).update({ teacher_user_id: teacherId });
     const roundTripKiosk = await knex('kiosks')
       .join('locations', 'kiosks.location_id', 'locations.id')
       .where('locations.type', 'round_trip')
@@ -127,7 +131,7 @@ describe('staff pass controls', () => {
         studentNumber: student.student_number,
       }),
     ).resolves.toMatchObject({
-      action: 'marker',
+      action: 'create',
       student: { id: student.id },
       appointmentPrompt: false,
       appointments: [],
@@ -142,8 +146,36 @@ describe('staff pass controls', () => {
       }),
     ).rejects.toMatchObject({
       status: 400,
-      message: 'This kiosk can only record pass scans',
+      message: 'Choose where you came from at this kiosk',
     });
+
+    const requested = await ctx.container.passService.requestPass({
+      kioskCode: roundTripKiosk.kiosk_code,
+      studentNumber: student.student_number,
+      studentName: student.display_name,
+      originLocationId: origin.location_id,
+    });
+    expect(requested.pass).toMatchObject({ status: 'arrived', approved_at: null });
+    expect((await ctx.container.passService.teacherDashboard(teacherId)).passes).toEqual([
+      expect.objectContaining({ id: requested.pass.id, approval_pending: true }),
+    ]);
+    const approve = () => ctx.container.passService.approvePass({ passId: requested.pass.id, userId: teacherId });
+    if (approveBeforeReturn) {
+      const approved = await approve();
+      expect(approved).toMatchObject({ status: 'arrived', approved_by: teacherId });
+      expect(new Date(approved.timeout_at)).toEqual(requested.pass.timeout_at);
+    }
+    const returned = await ctx.container.passService.scanStudent({
+      kioskCode: origin.kiosk_code,
+      studentNumber: student.student_number,
+    });
+    expect(returned).toMatchObject({ action: 'completed', pass: { status: 'completed' } });
+    expect((await ctx.container.passService.teacherDashboard(teacherId)).passes).toEqual([
+      expect.objectContaining({ id: requested.pass.id, approval_pending: !approveBeforeReturn }),
+    ]);
+    const approved = await approve();
+    expect(approved).toMatchObject({ status: 'completed', approved_by: teacherId });
+    expect(new Date(approved.ended_at)).toEqual(returned.pass.ended_at);
   });
 
   it('records who scanned, where they scanned, and when they scanned', async () => {

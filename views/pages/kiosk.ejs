@@ -1,5 +1,5 @@
 <section class="kiosk-page">
-  <% const waitingForApproval = (typeof action !== 'undefined' && action === 'pending') || (typeof pass !== 'undefined' && pass && pass.status === 'pending_approval');%>
+  <% const waitingForApproval = !markerKiosk && pass?.status === 'pending_approval' && !pass.requested_at_destination; %>
   <div class="kiosk-heading">
     <div>
       <p class="kiosk-kicker">Student Kiosk</p>
@@ -84,7 +84,7 @@
       </section>
     <% } %>
 
-    <% if (!markerKiosk && (action === 'create' || action === 'pending' || pass?.status === 'pending_approval')) { %>
+    <% if (action === 'create' || (!markerKiosk && waitingForApproval)) { %>
       <% const destinationLetterGroups = [
         { key: 'ad', label: 'A-D' },
         { key: 'eh', label: 'E-H' },
@@ -102,14 +102,18 @@
         if (code >= 77 && code <= 80) return 'mp';
         if (code >= 81 && code <= 84) return 'qt';
         return 'uz';
-      }; %>
+      };
+      const fromLocation = markerKiosk || Boolean(form.originLocationId);
+      const selectedLocationId = fromLocation ? form.originLocationId : form.destinationLocationId;
+      const selectedLocation = destinations.find((location) =>
+        location.id === selectedLocationId && (!fromLocation || location.can_request_from)); %>
       <section class="kiosk-panel kiosk-destination-panel">
         <div class="panel-heading">
           <div>
-            <h2>⌂ Choose destination</h2>
+            <h2 data-kiosk-location-heading><%= fromLocation ? 'Choose where you came from' : '⌂ Choose destination' %></h2>
           </div>
         </div>
-        <form method="post" action="/kiosk/pass" class="kiosk-form" <% if (waitingForApproval) { %> aria-disabled="true" <% } %>>
+        <form method="post" action="/kiosk/pass" class="kiosk-form" data-kiosk-direction="<%= fromLocation ? 'from' : 'to' %>" <% if (waitingForApproval) { %> aria-disabled="true" <% } %>>
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <% if (!kioskSession) { %><input type="hidden" name="kioskCode" value="<%= kioskCode %>"><% } %>
           <% if (waitingForApproval) { %>
@@ -121,8 +125,19 @@
             <input type="hidden" name="studentNumber" value="<%= student.student_number || form.studentNumber || '' %>">
             <input type="hidden" name="studentName" value="<%= student.display_name || form.studentName || '' %>">
           <% } %>
-          <p class="destination-selected" role="status">Selected destination: <strong data-destination-selected-label><%= form.destinationLocationName || 'None selected' %></strong></p>
-          <div class="destination-groups" aria-label="Destination letter groups">
+          <% if (!waitingForApproval) { %>
+            <fieldset class="kiosk-direction">
+              <legend>Pass direction</legend>
+              <div class="kiosk-direction-options">
+                <% if (!markerKiosk) { %>
+                  <label><input type="radio" name="passDirection" value="to" <%= fromLocation ? '' : 'checked' %>> To</label>
+                <% } %>
+                <label><input type="radio" name="passDirection" value="from" <%= fromLocation ? 'checked' : '' %>> From</label>
+              </div>
+            </fieldset>
+          <% } %>
+          <p class="destination-selected" role="status"><span data-kiosk-location-label><%= fromLocation ? 'Selected origin' : 'Selected destination' %></span>: <strong data-destination-selected-label><%= selectedLocation?.name || 'None selected' %></strong></p>
+          <div class="destination-groups" aria-label="Location letter groups">
             <% destinationLetterGroups.forEach((group) => { %>
               <button
                 type="button"
@@ -134,15 +149,15 @@
               ><%= group.label %></button>
             <% }) %>
           </div>
-          <input type="hidden" name="destinationLocationId" value="<%= form.destinationLocationId || '' %>" data-destination-value>
+          <input type="hidden" name="<%= fromLocation ? 'originLocationId' : 'destinationLocationId' %>" value="<%= selectedLocation?.id || '' %>" data-destination-value>
           <section class="destination-picker" data-destination-picker hidden aria-live="polite">
             <p class="destination-picker-heading">Group <strong data-destination-active-group>None</strong></p>
-            <div class="destination-list" role="listbox" aria-label="Destinations" data-destination-list <% if (waitingForApproval) { %> aria-disabled="true" <% } %>>
-            <% destinations.forEach((destination) => { %>
-              <button type="button" class="destination-option<%= destination.assigned_bathroom ? ' assigned-bathroom' : '' %>" role="option" aria-selected="false" data-destination-option data-group-key="<%= getDestinationGroupKey(destination.name) %>" data-location-id="<%= destination.id %>" data-location-name="<%= destination.name %>" data-location-teacher="<%= destination.teacher_name || '' %>" <% if (waitingForApproval) { %> disabled <% } %>>
+            <div class="destination-list" role="listbox" aria-label="Locations" data-destination-list <% if (waitingForApproval) { %> aria-disabled="true" <% } %>>
+            <% destinations.filter((location) => !markerKiosk || location.can_request_from).forEach((destination) => { %>
+              <button type="button" class="destination-option<%= destination.assigned_bathroom ? ' assigned-bathroom' : '' %>" role="option" aria-selected="false" data-destination-option data-group-key="<%= getDestinationGroupKey(destination.name) %>" data-location-id="<%= destination.id %>" data-location-name="<%= destination.name %>" <% if (destination.can_request_from) { %>data-from-location<% } %> <% if (waitingForApproval) { %> disabled <% } %>>
                 <strong><%= destination.name %></strong>
-                <% if (destination.type === 'bathroom' || /bathroom|restroom|toilet/i.test(destination.name)) { %><div class="location-cont"><img src="/images/toilet.png" width="15" height="15"><%= destination.bathroom_classroom_count %>/2 from your class, <%= destination.bathroom_total_count %>/6 in total</div><% } %>
-                <% if (destination.assigned_bathroom) { %><div class="location-cont"><img src="/images/alert-circle-outline.svg" width="15" height="15">Assigned bathroom</div><% } %>
+                <% if (destination.type === 'bathroom' || /bathroom|restroom|toilet/i.test(destination.name)) { %><div class="location-cont" data-outbound-only><img src="/images/toilet.png" width="15" height="15"><%= destination.bathroom_classroom_count %>/2 from your class, <%= destination.bathroom_total_count %>/6 in total</div><% } %>
+                <% if (destination.assigned_bathroom) { %><div class="location-cont" data-outbound-only><img src="/images/alert-circle-outline.svg" width="15" height="15">Assigned bathroom</div><% } %>
                 <% if (destination.teacher_name) { %><div class="location-cont"><img src="/images/person.svg" width="15" height="15"><%= destination.teacher_name %></div><% } %>
                 <% if (destination.bathroom_name) { %><div class="location-cont"><img src="/images/toilet.png" width="15" height="15"><%= destination.bathroom_name %></div><% } %>
               </button>
@@ -150,7 +165,7 @@
             <p class="destination-empty" data-destination-empty hidden>No matching locations.</p>
             </div>
           </section>
-          <% if (!waitingForApproval) { %><button type="submit" class="primary-button">Request teacher approval</button><% } else { %><p class="kiosk-lock-note" role="status">Destination locked: waiting for teacher approval.</p><% } %>
+          <% if (!waitingForApproval) { %><button type="submit" class="primary-button"><%= markerKiosk ? 'Record arrival' : 'Request teacher approval' %></button><% } else { %><p class="kiosk-lock-note" role="status">Destination locked: waiting for teacher approval.</p><% } %>
         </form>
       </section>
     <% } %>
