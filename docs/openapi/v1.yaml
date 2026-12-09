@@ -29,8 +29,8 @@ paths:
       summary: Request a pass from an authenticated kiosk
       description: >-
         Provide the destination for a To request or the origin for a From request.
-        For From, the kiosk is the destination. A one-way kiosk accepts another
-        active one-way location as the origin and waits for teacher approval.
+        For From, the kiosk is the destination and the origin must be another
+        active one-way location. A one-way kiosk waits for teacher approval.
         A round-trip or bathroom request records arrival immediately while
         approval remains pending with the origin teacher.
       security: [{ kioskCode: [], kioskSecret: [] }]

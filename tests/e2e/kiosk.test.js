@@ -413,6 +413,7 @@ describe('kiosk pass flow', () => {
     expect(session.status).toBe(200);
 
     const page = await agent.get('/kiosk/pass');
+    expect(page.text).not.toContain('value="from"');
     const scan = await agent
       .post('/kiosk/scan')
       .type('form')
@@ -423,6 +424,15 @@ describe('kiosk pass flow', () => {
     if (status === 'arrived') {
       expect(scan.text).toContain('Choose where you came from');
       expect(scan.text).not.toContain('value="to"');
+      const eligibleOrigins = await ctx.container.db
+        .knex('locations')
+        .where({ type: 'one_way', active: true })
+        .pluck('id');
+      const displayedOrigins = Array.from(
+        scan.text.matchAll(/data-destination-option[^>]*data-location-id="([^"]+)"/g),
+        (match) => match[1],
+      );
+      expect(displayedOrigins.sort()).toEqual(eligibleOrigins.sort());
     }
     const requested = await agent.post('/kiosk/pass').type('form').send({
       _csrf: extractCsrf(scan.text),
@@ -454,6 +464,13 @@ describe('kiosk pass flow', () => {
         status: 'completed',
         approved_by: teacherId,
       });
+    } else {
+      const rescanned = await agent.post('/kiosk/scan').type('form').send({
+        _csrf: extractCsrf(requested.text),
+        studentNumber: student.student_number,
+      });
+      expect(rescanned.status).toBe(200);
+      expect(rescanned.text).not.toContain('value="from"');
     }
   });
 
@@ -470,11 +487,22 @@ describe('kiosk pass flow', () => {
     expect(response.body.data.pass).toMatchObject({ origin_location_id: origin.id, status: 'arrived', approved_at: null });
   });
 
-  it.each(['round_trip', 'bathroom'])('rejects a %s origin on a one-way kiosk', async (type) => {
+  it.each([
+    ['indoor-weather-station', 'round_trip'],
+    ['indoor-weather-station', 'bathroom'],
+    ['main-office', 'round_trip'],
+    ['main-office', 'bathroom'],
+    ['infinite-echoes-bathroom', 'round_trip'],
+  ])('rejects a From request at %s with a %s origin', async (kioskCode, type) => {
     ctx = await createTestApp();
-    const origin = await ctx.container.db.knex('locations').where({ type, active: true }).first();
+    const knex = ctx.container.db.knex;
+    const kiosk = await knex('kiosks').where({ kiosk_code: kioskCode }).first();
+    const origin = await knex('locations')
+      .where({ type, active: true })
+      .whereNot({ id: kiosk.location_id })
+      .first();
     const response = await ctx.request.post('/api/v1/kiosks/request-pass')
-      .set('x-kiosk-code', 'indoor-weather-station')
+      .set('x-kiosk-code', kioskCode)
       .set('x-kiosk-secret', 'change-me')
       .send({ studentNumber: '111111', studentName: 'Test Student 111111', originLocationId: origin.id });
 

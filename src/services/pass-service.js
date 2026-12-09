@@ -94,7 +94,8 @@ export function createPassService({
       ...location,
       can_request_from:
         location.id !== kiosk.location_id &&
-        (markerKiosk || (location.type === 'one_way' && !isBathroom(location))),
+        location.type === 'one_way' &&
+        !isBathroom(location),
     }));
     if (includeOccupancy) {
       await addBathroomOccupancy(kiosk, destinations);

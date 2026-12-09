@@ -153,7 +153,7 @@
           <section class="destination-picker" data-destination-picker hidden aria-live="polite">
             <p class="destination-picker-heading">Group <strong data-destination-active-group>None</strong></p>
             <div class="destination-list" role="listbox" aria-label="Locations" data-destination-list <% if (waitingForApproval) { %> aria-disabled="true" <% } %>>
-            <% destinations.forEach((destination) => { %>
+            <% destinations.filter((location) => !markerKiosk || location.can_request_from).forEach((destination) => { %>
               <button type="button" class="destination-option<%= destination.assigned_bathroom ? ' assigned-bathroom' : '' %>" role="option" aria-selected="false" data-destination-option data-group-key="<%= getDestinationGroupKey(destination.name) %>" data-location-id="<%= destination.id %>" data-location-name="<%= destination.name %>" <% if (destination.can_request_from) { %>data-from-location<% } %> <% if (waitingForApproval) { %> disabled <% } %>>
                 <strong><%= destination.name %></strong>
                 <% if (destination.type === 'bathroom' || /bathroom|restroom|toilet/i.test(destination.name)) { %><div class="location-cont" data-outbound-only><img src="/images/toilet.png" width="15" height="15"><%= destination.bathroom_classroom_count %>/2 from your class, <%= destination.bathroom_total_count %>/6 in total</div><% } %>
