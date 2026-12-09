@@ -91,6 +91,7 @@ kioskMachine/                 Separate kiosk UI, local proxy, and kiosk-client t
 | Change startup, shutdown, health, or dependency wiring | `src/server.js`, `src/bootstrap.js`, `src/container.js` | `src/app.js`, `src/realtime/`, `src/jobs/`, ops tests |
 | Add or change an HTTP endpoint | `src/routes/` | Matching controller, service, validator, tests, and `docs/openapi/v1.yaml` |
 | Change HTML pages or form behavior | Matching `src/routes/` and controller | `views/`, `public/`, CSRF/auth middleware, e2e tests |
+| Change Temp ID printing | `Template.dymo`, `views/pages/temp-id.ejs`, `public/js/temp-id.js`, `public/js/dymo-print.js` | Staff routes, editor CSP, and operator troubleshooting |
 | Change the teacher panel or its location-scoped data | `src/routes/web.js`, `src/controllers/web-controller.js` | `src/services/pass-service.js`, `src/repositories/index.js`, `views/pages/teacher.ejs`, `tests/unit/pass-staff.test.js`; teacher pass visibility and actions are scoped to the assigned origin location |
 | Change API behavior | `src/routes/api.v1.js` | `src/controllers/api-controller.js`, validator, OpenAPI, e2e tests |
 | Change login, registration, password, or session behavior | `src/services/local-auth-service.js`, `src/auth/` | `src/controllers/auth-controller.js`, `src/routes/auth.js`, `src/middleware/session.js`, security tests |
@@ -181,6 +182,7 @@ Tests use Vitest and temporary SQLite databases through `tests/helpers/`. Extern
 - `/api/v1/kiosks/options`, `/heartbeat`, `/scan`, and `/request-pass` are authenticated with `x-kiosk-code` and `x-kiosk-secret`. Only the hash is persisted centrally; the secret is returned once during enrollment.
 - The manager panel at `/manager` creates enrollment codes and regenerates credentials. Credential regeneration disables the kiosk until the new code is used.
 - The manager panel is served with `Cache-Control: no-store`. Manager form submissions that fail CSRF validation return 403 with a link to reopen the panel and get a fresh form.
+- The manager and teacher dashboards link to a role-protected Temp ID editor. The browser edits only `BARCODE`, `NAME`, and `IMAGE` in `Template.dymo` and sends labels directly to DYMO Connect on the workstation. The editor's CSP permits only same-origin and DYMO loopback connections.
 - Manager kiosk/location deletion preserves referencing records, clears the deleted IDs and bathroom assignments, and cancels open passes and scheduled appointments that lose required context. Kiosks unassigned by location deletion are deactivated until reassigned.
 - `kioskMachine/` stores the issued secret in local `kiosk-config.json` with restrictive file permissions. It must never send that secret to browser JavaScript or expose it in logs.
 - The kiosk UI may collect student details and destination selections, but it must display central responses and must not implement pass approval, completion, expiration, or state transitions.

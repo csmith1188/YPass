@@ -1217,6 +1217,28 @@ button:not(.danger-button):hover,
   border-radius: var(--pass-border);
   border: 1px solid var(--card-border);
 }
+.temp-id-form {
+  display: grid;
+  gap: 0.6rem;
+}
+.temp-id-form button {
+  justify-self: start;
+}
+.temp-id-form [role='status'] {
+  margin: 0;
+}
+.temp-id-drop {
+  padding: 0.8rem;
+  border: 1px dashed var(--card-border);
+  border-radius: var(--pass-border);
+}
+.temp-id-drop.is-dragging {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+}
+.temp-id-drop p {
+  margin: 0.3rem 0;
+}
 input,
 select,
 textarea {

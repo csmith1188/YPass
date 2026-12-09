@@ -66,13 +66,26 @@ describe('local authentication', () => {
       expect(login.status).toBe(302);
       expect(login.headers.location).toBe(landingPage);
 
+      if (role === 'manager') {
+        const dashboard = await agent.get('/manager');
+        expect(dashboard.text).toContain('href="/manager/temp-id"');
+        const editor = await agent.get('/manager/temp-id');
+        expect(editor.status).toBe(200);
+        expect(editor.text).toContain('href="/manager"');
+      }
+
       if (role === 'student') {
         const home = await agent.get('/');
         expect(home.status).toBe(200);
         expect(home.text).toContain('Access denied');
         expect(home.text).toContain('class="access-denied-card"');
 
-        for (const protectedPage of ['/teacher', '/manager']) {
+        for (const protectedPage of [
+          '/teacher',
+          '/manager',
+          '/teacher/temp-id',
+          '/manager/temp-id',
+        ]) {
           const denied = await agent.get(protectedPage);
           expect(denied.status).toBe(403);
           expect(denied.text).toContain('Access denied');

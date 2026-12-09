@@ -11,7 +11,7 @@ ENV NODE_ENV=production \
     PORT=3000
 
 COPY --from=deps /app/node_modules ./node_modules
-COPY --chown=node:node package.json package-lock.json knexfile.js ./
+COPY --chown=node:node package.json package-lock.json knexfile.js Template.dymo ./
 COPY --chown=node:node src ./src
 COPY --chown=node:node views ./views
 COPY --chown=node:node public ./public

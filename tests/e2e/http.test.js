@@ -73,6 +73,21 @@ describe('http skeleton', () => {
     const teacherPage = await agent.get('/teacher');
     expect(teacherPage.status).toBe(200);
     expect(teacherPage.text).toContain('Passes');
+    expect(teacherPage.text).toContain('href="/teacher/temp-id"');
+    expect(teacherPage.headers['content-security-policy']).toContain("connect-src 'self';");
+
+    const editor = await agent.get('/teacher/temp-id');
+    expect(editor.status).toBe(200);
+    expect(editor.headers['cache-control']).toBe('no-store');
+    expect(editor.text).toContain('href="/teacher"');
+    expect(editor.text).toContain('pattern="[0-9]+"');
+    expect(editor.text).toContain('type="file"');
+    expect(editor.text).toContain('&lt;DesktopLabel Version=&#34;1&#34;&gt;');
+    expect(editor.text).toContain('&lt;Name&gt;SPARTAN&lt;/Name&gt;');
+    expect(editor.text).not.toContain('http-equiv="Content-Security-Policy"');
+    expect(editor.headers['content-security-policy']).toContain(
+      "connect-src 'self' https://localhost:41951",
+    );
   });
 
   it('redirects teacher pass actions before rendering the teacher page', async () => {

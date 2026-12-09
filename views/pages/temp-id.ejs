@@ -1,0 +1,30 @@
+<section class="staff-page narrow-page">
+  <div class="staff-heading">
+    <h1>Print Temp ID</h1>
+    <a class="button" href="<%= dashboardPath %>">Back to dashboard</a>
+  </div>
+  <p>Connect your LabelWriter and run DYMO Connect on this computer.</p>
+  <form class="staff-form temp-id-form" id="temp-id-form" data-dymo-origins="<%= dymoOrigins %>" autocomplete="off">
+    <label for="temp-id-name">Name</label>
+    <input id="temp-id-name" required maxlength="120" />
+
+    <label for="temp-id-barcode">Barcode number</label>
+    <input id="temp-id-barcode" type="text" inputmode="numeric" pattern="[0-9]+" required maxlength="64" />
+
+    <div id="temp-id-drop" class="temp-id-drop">
+      <label for="temp-id-photo">Replacement photo (optional)</label>
+      <p id="temp-id-photo-help" class="small-muted">Drop a photo here or choose a PNG, JPEG, or WebP file.</p>
+      <input id="temp-id-photo" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="temp-id-photo-help" />
+    </div>
+
+    <div id="temp-id-printer-choice" hidden>
+      <label for="temp-id-printer">LabelWriter</label>
+      <select id="temp-id-printer"></select>
+    </div>
+    <button type="submit" id="temp-id-print" disabled>Print</button>
+    <p id="temp-id-status" role="status" aria-atomic="true"></p>
+    <noscript>Enable JavaScript to print a Temp ID.</noscript>
+  </form>
+  <template id="temp-id-template"><%= template %></template>
+  <script type="module" src="/js/temp-id.js" nonce="<%= cspNonce %>"></script>
+</section>
