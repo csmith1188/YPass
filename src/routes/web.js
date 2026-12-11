@@ -6,6 +6,7 @@ import {
   requireManager,
   requireStaffRole,
 } from '#middleware/auth.js';
+import { tempIdSecurityHeaders } from '#middleware/security.js';
 import { validate } from '#middleware/validate.js';
 import {
   createPassRequestSchema,
@@ -36,10 +37,12 @@ import {
 export function createWebRouter(container) {
   const router = Router();
   const controller = createWebController(container);
+  const tempIdHeaders = tempIdSecurityHeaders(container.config);
   router.get('/', controller.home);
   router.post('/translate', controller.translate);
   router.get('/example', requireAuthentication(), controller.example);
   router.get('/teacher', requireStaffRole('teacher'), controller.teacher);
+  router.get('/teacher/temp-id', requireStaffRole('teacher'), tempIdHeaders, controller.tempId);
   router.post(
     '/teacher/pass',
     requireStaffRole('teacher'),
@@ -101,6 +104,7 @@ export function createWebRouter(container) {
     controller.manager,
   );
   const manager = [requireAuthentication(), requireManager(container.config.managers)];
+  router.get('/manager/temp-id', ...manager, tempIdHeaders, controller.tempId);
   router.post(
     '/manager/students/create',
     ...manager,

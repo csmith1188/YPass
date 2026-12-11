@@ -1,3 +1,7 @@
+import { readFile } from 'node:fs/promises';
+
+const tempIdTemplate = new URL('../../Template.dymo', import.meta.url);
+
 export function createWebController(container) {
   const { passService, kioskService, userService } = container;
   const kioskManagerCode = container.config.kioskManagerCode;
@@ -43,6 +47,15 @@ export function createWebController(container) {
           ...dashboard,
         }),
       );
+    },
+    async tempId(req, res) {
+      const template = await readFile(tempIdTemplate, 'utf8');
+      res.set('Cache-Control', 'no-store').render('pages/temp-id', {
+        title: 'Print Temp ID',
+        currentUser: req.currentUser,
+        dashboardPath: req.route.path.startsWith('/manager/') ? '/manager' : '/teacher',
+        template,
+      });
     },
     async teacherAction(req, res, next) {
       try {

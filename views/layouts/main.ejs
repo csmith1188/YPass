@@ -6,8 +6,9 @@
     <meta name="csrf-token" content="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>" />
     <title><%= typeof title !== 'undefined' ? title : 'YPass' %></title>
     <link rel="stylesheet" href="/css/app.css" />
-    <!-- Raw HTML is used only to inject the CSP nonce attribute. Do not unescaped-print user data. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'" />
+    <% if (typeof dymoOrigins === 'undefined') { %>
+      <meta http-equiv="Content-Security-Policy" content="default-src 'self'" />
+    <% } %>
   </head>
   <body class="<%= typeof hideSiteChrome !== 'undefined' && hideSiteChrome ? 'kiosk-layout' : '' %>">
     <% if (!(typeof hideSiteChrome !== 'undefined' && hideSiteChrome)) { %>
