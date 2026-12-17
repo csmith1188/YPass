@@ -186,6 +186,7 @@ Tests use Vitest and temporary SQLite databases through `tests/helpers/`. Extern
 - Manager kiosk/location deletion preserves referencing records, clears the deleted IDs and bathroom assignments, and cancels open passes and scheduled appointments that lose required context. Kiosks unassigned by location deletion are deactivated until reassigned.
 - `kioskMachine/` stores the issued secret in local `kiosk-config.json` with restrictive file permissions. It must never send that secret to browser JavaScript or expose it in logs.
 - The kiosk UI may collect student details and destination selections, but it must display central responses and must not implement pass approval, completion, expiration, or state transitions.
+- The kiosk ID form accepts keyboard entry, barcode scans, and an optional on-screen number pad in `public/js/kiosk-keyboard.js`. All use the same scan endpoint and pending approval lock.
 - The kiosk pass page's refresh control reloads the current server-rendered page and preserves either the kiosk session or the standalone kiosk code.
 - Kiosk browser errors use a recovery page with a link to the scanner. The physical proxy replaces upstream server error pages and reconnects failed form submissions at `/kiosk/pass`.
 

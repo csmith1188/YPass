@@ -657,6 +657,21 @@ button:not(.danger-button):hover,
   outline: 0;
   border-radius: var(--pass-border);
 }
+.kiosk-keypad summary {
+  cursor: pointer;
+  padding: 0.6rem 0;
+  font-weight: 600;
+}
+.kiosk-keypad > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+.kiosk-keypad button {
+  min-height: 3rem;
+  padding: 0.4rem;
+  font-size: 1.1rem;
+}
 .scan-icon {
   padding-left: 0.8rem;
   color: var(--accent);
