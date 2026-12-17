@@ -4,7 +4,7 @@
     <div>
       <p class="kiosk-kicker">Student Kiosk</p>
       <h1><%= kiosk.name %></h1>
-      <p class="small-muted">Scan a student ID to request a pass or record a return.</p>
+      <p class="small-muted">Enter or scan a student ID to request a pass or record a return.</p>
     </div>
     <div class="kiosk-heading-actions">
       <form method="get" action="<%= kioskSession ? '/kiosk/pass' : '/kiosk' %>" class="kiosk-refresh-form">
@@ -24,7 +24,7 @@
       <div class="panel-heading">
         <div>
           <h2>⌕ Identify student</h2>
-          <p>Use the barcode scanner or type the student ID.</p>
+          <p>Type your ID or scan your badge, then select Continue.</p>
         </div>
       </div>
       <form method="post" action="/kiosk/scan" class="kiosk-form kiosk-scan-form" <% if (waitingForApproval) { %> aria-disabled="true" <% } %>>
@@ -33,9 +33,19 @@
         <label for="studentNumber">Student ID</label>
         <div class="scan-input-wrap">
           <span class="scan-icon" aria-hidden="true">#</span>
-          <input id="studentNumber" name="studentNumber" value="<%= form.studentNumber || '' %>" required autofocus autocomplete="off" inputmode="numeric" placeholder="Scan barcode" <% if (waitingForApproval) { %> readonly <% } %> >
+          <input id="studentNumber" name="studentNumber" value="<%= form.studentNumber || '' %>" required autofocus autocomplete="off" inputmode="numeric" maxlength="64" placeholder="Enter or scan ID" <% if (waitingForApproval) { %> readonly <% } %> >
         </div>
-        <% if (!waitingForApproval) { %><button type="submit" class="primary-button">Continue</button><% } %>
+        <% if (!waitingForApproval) { %>
+          <details class="kiosk-keypad" hidden>
+            <summary>On-screen number pad</summary>
+            <div>
+              <% for (const key of ['1','2','3','4','5','6','7','8','9','Clear','0','Backspace']) { %>
+                <button type="button" class="secondary-button" data-kiosk-key="<%= key %>" aria-label="<%= key %>"><%= key === 'Backspace' ? '⌫' : key %></button>
+              <% } %>
+            </div>
+          </details>
+          <button type="submit" class="primary-button">Continue</button>
+        <% } %>
       </form>
       <p class="scanner-note"><%= waitingForApproval ? 'ⓘ This kiosk is locked until the teacher accepts or cancels the pass.' : 'ⓘ A USB barcode scanner works like a keyboard. Keep this field focused.' %></p>
     </section>

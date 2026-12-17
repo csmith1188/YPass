@@ -212,6 +212,8 @@ describe('kiosk pass flow', () => {
     const page = await agent.get('/kiosk/pass');
     expect(page.status).toBe(200);
     expect(page.text).toContain(kiosk.name);
+    expect(page.text).toContain('data-kiosk-key="0"');
+    expect(page.text).toContain('data-kiosk-key="Backspace"');
     expect(page.text).toContain('<form method="get" action="/kiosk/pass" class="kiosk-refresh-form">');
     expect(page.text).not.toContain('name="kioskCode"');
 
@@ -237,6 +239,7 @@ describe('kiosk pass flow', () => {
     expect(requested.status).toBe(200);
 
     const pendingStatus = await agent.get('/kiosk/pass/status');
+    expect(requested.text).not.toContain('data-kiosk-key=');
     expect(pendingStatus.body).toEqual({ pending: true });
 
     const origin = await ctx.container.db.knex('locations').where({ id: kiosk.location_id }).first();
@@ -253,6 +256,7 @@ describe('kiosk pass flow', () => {
     expect(resolvedStatus.body).toEqual({ pending: false });
     const reset = await agent.get('/kiosk/pass');
     expect(reset.text).toContain('id="studentNumber"');
+    expect(reset.text).toContain('data-kiosk-key="1"');
     expect(reset.text).not.toContain('Destination locked: waiting for teacher approval.');
 
     const declinedStudent = await ctx.container.db
