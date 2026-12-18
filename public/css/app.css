@@ -445,7 +445,6 @@ button:not(.danger-button):hover,
 .kiosk-scan-panel {
   grid-column: 1;
   grid-row: 1;
-  align-self: start;
 }
 .kiosk-destination-panel {
   grid-column: 2;
@@ -462,6 +461,9 @@ button:not(.danger-button):hover,
   padding: clamp(1rem, 2vw, 1.5rem);
   background: var(--card);
   border: 1px solid #d6d3d1;
+}
+.kiosk-scan-panel {
+  min-height: 18rem;
 }
 .panel-heading {
   display: flex;
