@@ -105,6 +105,7 @@ export async function createKioskServer(options = {}) {
     centralSessionCookie: '',
   };
   let enrollmentStartPromise = null;
+  let centralSessionPromise = null;
   let centralStatusPromise = null;
 
   async function ensureEnrollment() {
@@ -133,9 +134,16 @@ export async function createKioskServer(options = {}) {
 
   async function ensureCentralSession() {
     if (state.centralSessionCookie) return;
-    const session = await establishKioskSession({ serverUrl: config.serverUrl, config });
-    state.centralSessionCookie = session.cookieHeader;
-    saveEnrolledConfig(config);
+    if (!centralSessionPromise) {
+      centralSessionPromise = (async () => {
+        const session = await establishKioskSession({ serverUrl: config.serverUrl, config });
+        state.centralSessionCookie = session.cookieHeader;
+        saveEnrolledConfig(config);
+      })().finally(() => {
+        centralSessionPromise = null;
+      });
+    }
+    await centralSessionPromise;
   }
 
   async function checkCentralStatus() {
