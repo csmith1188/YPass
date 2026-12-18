@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
 
 import {
   buildHeartbeatPayload,
@@ -9,6 +12,16 @@ import {
   getKioskOptions,
   normaliseServerStatus,
 } from '../src/kiosk-client.js';
+
+const originalKioskDataDir = process.env.KIOSK_DATA_DIR;
+const testKioskDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ypass-kiosk-machine-test-'));
+process.env.KIOSK_DATA_DIR = testKioskDataDir;
+
+test.after(() => {
+  if (originalKioskDataDir === undefined) delete process.env.KIOSK_DATA_DIR;
+  else process.env.KIOSK_DATA_DIR = originalKioskDataDir;
+  fs.rmSync(testKioskDataDir, { recursive: true, force: true });
+});
 
 test('buildKioskHeaders includes kiosk auth values', () => {
   const headers = buildKioskHeaders({ kioskCode: 'KSK-204', kioskSecret: 'super-secret' });
@@ -178,6 +191,53 @@ test('local kiosk server keeps an upstream scan error page off the kiosk screen'
   assert.equal(response.status, 500);
   assert.match(page, /href="\/kiosk\/pass"/);
   assert.doesNotMatch(page, /Server error page|\/manager/);
+});
+
+test('local kiosk server shares the initial central session across concurrent requests', async (t) => {
+  const { createKioskServer } = await import('../src/server.js');
+  const originalFetch = globalThis.fetch;
+  let sessionRequests = 0;
+  const centralCookies = [];
+  globalThis.fetch = async (url, options) => {
+    const requestUrl = String(url);
+    if (requestUrl.endsWith('/api/v1/kiosks/session')) {
+      sessionRequests += 1;
+      const sessionId = sessionRequests;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      return new Response(JSON.stringify({ data: { kiosk: { code: 'KSK-TEST' } } }), {
+        headers: { 'set-cookie': `ypass.sid=session-${sessionId}; Path=/; HttpOnly` },
+      });
+    }
+    if (requestUrl.startsWith('https://central.example.test/')) {
+      centralCookies.push(options.headers.cookie);
+      return new Response('ok', {
+        headers: { 'content-type': requestUrl.endsWith('.css') ? 'text/css' : 'text/html' },
+      });
+    }
+    return originalFetch(url, options);
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const instance = await createKioskServer({
+    host: '127.0.0.1',
+    port: 0,
+    heartbeatMs: 30000,
+    registered: true,
+    kioskCode: 'KSK-TEST',
+    kioskSecret: 'secret',
+    serverUrl: 'https://central.example.test',
+  });
+  t.after(() => instance.close());
+  const baseUrl = `http://127.0.0.1:${instance.server.address().port}`;
+
+  const responses = await Promise.all([
+    originalFetch(`${baseUrl}/kiosk/pass`),
+    originalFetch(`${baseUrl}/css/app.css`),
+  ]);
+
+  assert.deepEqual(responses.map((response) => response.status), [200, 200]);
+  assert.equal(sessionRequests, 1);
+  assert.deepEqual(centralCookies, ['ypass.sid=session-1', 'ypass.sid=session-1']);
 });
 
 test('local kiosk server rejects cross-origin browser requests', async (t) => {
